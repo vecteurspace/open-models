@@ -1,8 +1,9 @@
 # Vecteur space models
 
 Two experimental engineering models, each with a Rust core, a Python interface
-and a command line. The examples use invented inputs. Each computed result records its
-scenario digest, assumptions and limits.
+and a command line. Try a change with synthetic inputs, then undo it. One
+[constellation example](constellation/) also compares a simulated gap with a
+published value. Each computed result records its scenario digest, assumptions and limits.
 
 | Decision | Change one input | Inspect the result |
 | --- | --- | --- |
@@ -33,10 +34,18 @@ distinguish an invalid input, an unsupported scenario and an unsettled result.
 Retain the source revision and build identity alongside the input digest when
 comparing runs. A matching version number alone cannot establish identical bytes.
 
-## Preview status
+## Licence
 
-Copyright © 2026 Vecteur. All rights reserved. This is a source preview.
-No open-source licence has been granted. No binaries are distributed here.
-The source snapshot excludes private studies, qualification tooling and
-test data. It has a distinct build identity. The upstream Rust dependencies
-retain their own licences.
+Copyright © 2026 VECTEUR SAS. Vecteur's original code, examples and documentation
+in this repository are licensed under the [Apache License 2.0](LICENSE).
+You can use them commercially, modify them and redistribute them under those terms.
+The licence grants no rights in other Vecteur materials or services.
+Section 6 sets out the limits on using names and trademarks.
+
+This repository distributes experimental source only, without warranty. The
+registry upload guards in the build files prevent accidental uploads. They
+do not restrict the licence. Dependencies keep their own licences, listed in
+each model's README. Check those terms if you distribute a build.
+
+Private studies, qualification tools and validation data are excluded. This
+source has its own build identity.

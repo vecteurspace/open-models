@@ -36,3 +36,19 @@ sampled cases. It gives no bound on the gap to an optimal trajectory.
 Published high-acceleration comparisons can exceed this model's envelope,
 and a duration ceiling differs from a fixed-duration transfer. No flight
 data or hardware qualification is implied. See [API.md](API.md).
+
+## Licence
+
+Copyright © 2026 VECTEUR SAS. The original source, examples and documentation
+are licensed under the [Apache License 2.0](LICENSE).
+
+The dependencies in [Cargo.lock](Cargo.lock), including build dependencies,
+are fetched separately. Their licences are as follows.
+
+| Licence expression | Crates |
+| --- | --- |
+| (MIT OR Apache-2.0) AND Unicode-3.0 | unicode-ident |
+| Apache-2.0 WITH LLVM-exception | target-lexicon |
+| MIT | zmij |
+| MIT OR Apache-2.0 | heck, itoa, libc, once_cell, portable-atomic, proc-macro2, pyo3, pyo3-build-config, pyo3-ffi, pyo3-macros, pyo3-macros-backend, quote, serde, serde_core, serde_derive, serde_json, syn |
+| Unlicense OR MIT | memchr |

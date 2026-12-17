@@ -42,6 +42,25 @@ assert read() == ("fails", -15)
 
 The geometry uses spherical sites, simplified Earth rotation and clipped
 study boundaries. A secular J2 calculation and an integrated orbit can
-differ because of both initialisation and propagation. The Capez comparison
-uses an assumed grid and does not reproduce every published figure.
+differ because of both initialisation and propagation. The [Australia example](examples/paper_capez_table5_approach.json)
+uses four satellites in four planes at 30° inclination. The comparison value
+of 96 minutes comes from [Capez et al., Table V, Australia, minimum satellites](https://doi.org/10.1109/TAES.2022.3185970).
+The grid, study duration and elevation mask are illustrative assumptions.
+This compares a geometric gap. It does not establish a delivery time.
 See [API.md](API.md) for definitions, units and resolution rules.
+
+## Licence
+
+Copyright © 2026 VECTEUR SAS. The original source, examples and documentation
+are licensed under the [Apache License 2.0](LICENSE).
+
+The dependencies in [Cargo.lock](Cargo.lock), including build dependencies,
+are fetched separately. Their licences are as follows.
+
+| Licence expression | Crates |
+| --- | --- |
+| (MIT OR Apache-2.0) AND Unicode-3.0 | unicode-ident |
+| Apache-2.0 WITH LLVM-exception | target-lexicon |
+| MIT | sgp4, zmij |
+| MIT OR Apache-2.0 | autocfg, chrono, heck, itoa, libc, num-traits, once_cell, portable-atomic, proc-macro2, pyo3, pyo3-build-config, pyo3-ffi, pyo3-macros, pyo3-macros-backend, quote, serde, serde_core, serde_derive, serde_json, syn |
+| Unlicense OR MIT | memchr |

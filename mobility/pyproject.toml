@@ -6,6 +6,8 @@ build-backend = "maturin"
 name = "vecteur-mobility"
 description = "Hybrid chemical/electric GTO to GEO transfer with ordered customer handovers, reserve and contract balance"
 readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
 requires-python = ">=3.9"
 dynamic = ["version"]
 dependencies = []
