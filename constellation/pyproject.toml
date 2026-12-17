@@ -24,6 +24,8 @@ manifest-path = "crates/python/Cargo.toml"
 python-source = "python"
 module-name = "vecteur_constellation._core"
 strip = true
+# The Rust core embeds the scenarios with include_str! at compile time.
+include = [{ path = "examples/*.json", format = "sdist" }]
 
 # No dependency inventory in the wheel: maturin 1.14.1 writes the absolute build directory
 # into it by default.
