@@ -1,0 +1,83 @@
+{
+  "schema": "vecteur.constellation.scenario/1",
+  "kind": "daily_capacity_screen",
+  "label": "Invented three-region contention screen, nominal and degraded",
+  "inputs": {
+    "report_interval_min": 15,
+    "loss_target": 0.1,
+    "selected_source": "assumption",
+    "capacity_sources": [
+      {
+        "basis": "assumed_waveform",
+        "id": "assumption",
+        "airtime_s": 0.5,
+        "signal_width_hz": 5000.0,
+        "replicas": 2,
+        "decoder_gain": 1,
+        "locator": "invented test waveform; not a supplier, receiver or measured figure"
+      }
+    ],
+    "regions": [
+      {
+        "id": "north_atlantic",
+        "vessels": 3000
+      },
+      {
+        "id": "north_sea",
+        "vessels": 3000
+      },
+      {
+        "id": "malacca",
+        "vessels": 3000
+      }
+    ],
+    "modes": [
+      {
+        "name": "nominal",
+        "regions": [
+          {
+            "usable_band_hz": 125000.0,
+            "independent_beams": 2,
+            "covered_fraction": 0.9,
+            "region": "north_atlantic"
+          },
+          {
+            "usable_band_hz": 125000.0,
+            "independent_beams": 2,
+            "covered_fraction": 0.9,
+            "region": "north_sea"
+          },
+          {
+            "usable_band_hz": 125000.0,
+            "independent_beams": 2,
+            "covered_fraction": 0.9,
+            "region": "malacca"
+          }
+        ]
+      },
+      {
+        "name": "degraded",
+        "regions": [
+          {
+            "usable_band_hz": 125000.0,
+            "independent_beams": 2,
+            "covered_fraction": 0.9,
+            "region": "north_atlantic"
+          },
+          {
+            "usable_band_hz": 125000.0,
+            "independent_beams": 1,
+            "covered_fraction": 0.6,
+            "region": "north_sea"
+          },
+          {
+            "usable_band_hz": 125000.0,
+            "independent_beams": 2,
+            "covered_fraction": 0.75,
+            "region": "malacca"
+          }
+        ]
+      }
+    ]
+  }
+}

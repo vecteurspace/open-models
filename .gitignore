@@ -1,0 +1,6 @@
+*.whl
+*.tar.gz
+*.so
+.venv/
+__pycache__/
+target/

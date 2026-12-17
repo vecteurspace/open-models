@@ -1,0 +1,513 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GTO to GEO hybrid transfer review</title>
+<style>
+:root { --ink:#1b2130; --muted:#5d6678; --line:#dde2ea; --bg:#f5f6f8; --card:#fff; --yes:#1d7a4c; --no:#b42318; --warn:#9a6700;
+        --accent:#2b5cb0; --chem:#c4561b; --elec:#2b5cb0; --geo:#7a8599; --feasible:#e7f4ec; }
+* { box-sizing: border-box; }
+body { margin: 0; font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; color: var(--ink); background: var(--bg); }
+header { padding: 18px 28px 4px; }
+h1 { font-size: 20px; margin: 0 0 2px; }
+.sub { color: var(--muted); font-size: 13px; }
+main { padding: 4px 28px 40px; max-width: 1320px; }
+.presets { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0 14px; }
+.presets button { border: 1px solid var(--line); background: var(--card); padding: 6px 11px; border-radius: 6px; cursor: pointer; font: inherit; color: var(--ink); }
+.presets button:hover { border-color: #aab4c5; }
+.presets button[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); background: #edf2fb; }
+.presets button .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; vertical-align: 1px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(560px, 1fr)); gap: 14px; margin-top: 14px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; }
+.card h2 { font-size: 15px; margin: 0 0 6px; }
+.card h3 { font-size: 13px; margin: 12px 0 4px; color: var(--muted); }
+.verdict { display: flex; gap: 22px; align-items: flex-start; flex-wrap: wrap; }
+.badge { font-weight: 700; font-size: 26px; padding: 6px 18px; border-radius: 8px; color: #fff; letter-spacing: .5px; }
+.badge.yes { background: var(--yes); } .badge.no { background: var(--no); } .badge.open, .badge.unsupported, .badge.invalid { background: var(--warn); }
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px 18px; flex: 1; min-width: 320px; }
+.kpi .v { font-size: 20px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.kpi .l { color: var(--muted); font-size: 12px; }
+.reasons { margin: 8px 0 0; padding-left: 18px; }
+table { border-collapse: collapse; width: 100%; font-size: 13px; }
+th, td { text-align: left; padding: 4px 7px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--muted); font-weight: 600; }
+.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+tr.sel td { background: #edf2fb; }
+tbody tr.click { cursor: pointer; }
+tbody tr.click:hover td { background: #f3f6fb; }
+.ok { color: var(--yes); font-weight: 600; } .bad { color: var(--no); font-weight: 600; } .warn { color: var(--warn); font-weight: 600; }
+svg { width: 100%; height: auto; display: block; overflow: visible; }
+svg text { font-family: inherit; }
+.axis text { font-size: 11px; fill: var(--muted); }
+.axis .domain { stroke: #9aa3b2; }
+.gridline { stroke: #edf0f4; }
+.series { fill: none; stroke-width: 2; }
+.tip { position: fixed; pointer-events: none; background: rgba(27,33,48,.94); color: #fff; padding: 6px 9px; border-radius: 6px; font-size: 12px; display: none; z-index: 10; white-space: pre; line-height: 1.35; }
+.legend { font-size: 12px; color: var(--muted); display: flex; gap: 14px; flex-wrap: wrap; margin-top: 4px; }
+.sw { display: inline-block; width: 14px; height: 3px; vertical-align: middle; margin-right: 5px; border-radius: 2px; }
+.note { color: var(--muted); font-size: 12px; margin: 6px 0 0; }
+details { margin-top: 8px; }
+details summary { cursor: pointer; color: var(--accent); }
+ul.plain { margin: 4px 0; padding-left: 18px; }
+.two { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 14px; }
+footer { color: var(--muted); font-size: 12px; padding: 0 28px 30px; max-width: 1320px; }
+@media print { .presets, .tip { display: none; } .card { break-inside: avoid; } }
+</style>
+</head>
+<body>
+<header>
+  <h1 id="title">GTO to GEO hybrid transfer review</h1>
+  <div class="sub" id="subtitle"></div>
+</header>
+<main>
+  <div class="presets" id="presets" role="toolbar" aria-label="Lever presets"></div>
+  <section class="card" id="verdict" aria-live="polite"></section>
+  <section class="card" style="margin-top:14px"><h2>Levers compared</h2>
+    <div id="decisions"></div>
+    <p class="note">Each row is the same scenario with one lever moved, computed by the same engine. Click a row to open it. OPEN means the four checked states (as computed, refined integration, pessimistic and optimistic edges) disagree, so neither yes nor no is claimed. "Robust" means the verdict also holds at the pessimistic edge (model-error allowance plus numerical band).</p>
+  </section>
+  <div class="grid">
+    <section class="card"><h2>Orbit raising: perigee and apogee altitude</h2><div id="chart-orbit"></div>
+      <div class="legend"><span><i class="sw" style="background:var(--elec)"></i>apogee</span><span><i class="sw" style="background:#7fa7e8"></i>perigee</span><span><i class="sw" style="background:var(--geo)"></i>GEO altitude</span><span><i class="sw" style="background:var(--chem)"></i>chemical burn</span><span><i class="sw" style="background:var(--no)"></i>arrival deadline</span></div>
+      <div id="chart-incl"></div></section>
+    <section class="card"><h2>Mass and electric thrust</h2><div id="chart-mass"></div>
+      <div class="legend"><span><i class="sw" style="background:var(--ink)"></i>mass</span><span><i class="sw" style="background:var(--yes)"></i>minimum arrival mass</span><span><i class="sw" style="background:var(--no)"></i>arrival deadline</span></div>
+      <div id="chart-thrust"></div></section>
+    <section class="card"><h2>Payload / time frontier (chemical share swept)</h2><div id="chart-frontier"></div>
+      <div class="legend"><span><i class="sw" style="background:var(--feasible);height:10px"></i>meets mass and deadline</span><span>green: meets every requirement, loads included; red: misses one; amber: withheld (states disagree)</span><span>filled: within loaded propellant; hollow: needs more than loaded</span><span>&#9670; the plan</span></div>
+      <div id="frontier-note"></div></section>
+    <section class="card"><h2>Contract timeline and balance</h2><div id="chart-contract"></div><div id="money"></div></section>
+  </div>
+  <div class="two" style="margin-top:14px">
+    <section class="card"><h2>Requirements, uncertainty and numerics</h2><div id="requirements"></div></section>
+    <section class="card"><h2>Transfer details</h2><div id="transfer"></div></section>
+  </div>
+  <section class="card" style="margin-top:14px"><h2>Envelope, assumptions and limits</h2><div id="envelope"></div></section>
+</main>
+<footer id="footer"></footer>
+<div class="tip" id="tip"></div>
+<pre id="selftest" hidden></pre>
+<script id="review-data" type="application/json">__REVIEW_DATA__</script>
+<script>
+'use strict';
+const ERRORS = [];
+window.addEventListener('error', e => ERRORS.push(String(e.message)));
+const DATA = JSON.parse(document.getElementById('review-data').textContent);
+const P = DATA.presets;
+const NS = 'http://www.w3.org/2000/svg';
+let current = 0;
+
+function h(tag, attrs, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (v === null || v === undefined || v === false) continue;
+    if (k === 'text') e.textContent = v;
+    else if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+    else e.setAttribute(k, v === true ? '' : v);
+  }
+  for (const k of kids.flat()) if (k !== null && k !== undefined) e.append(k instanceof Node ? k : document.createTextNode(String(k)));
+  return e;
+}
+function s(tag, attrs, ...kids) {
+  const e = document.createElementNS(NS, tag);
+  for (const [k, v] of Object.entries(attrs || {})) if (v !== null && v !== undefined) e.setAttribute(k, v);
+  for (const k of kids.flat()) if (k !== null && k !== undefined) e.append(k instanceof Node ? k : document.createTextNode(String(k)));
+  return e;
+}
+const isNum = x => typeof x === 'number' && Number.isFinite(x);
+const fmt = (x, d = 1) => isNum(x) ? x.toLocaleString('en-US', {minimumFractionDigits: d, maximumFractionDigits: d}) : '\u2014';
+const signed = (x, d = 1) => isNum(x) ? (x >= 0 ? '+' : '\u2212') + fmt(Math.abs(x), d) : '\u2014';
+const yesNo = b => b === true ? h('span', {class: 'ok', text: 'yes'}) : b === false ? h('span', {class: 'bad', text: 'no'}) : '\u2014';
+const verdictOf = r => r.status === 'computed' ? r.answer.verdict : r.status;
+const tri = b => b === true ? 'yes' : b === false ? 'no' : 'withheld';
+
+function ticks(lo, hi, n) {
+  const span = hi - lo;
+  if (!(span > 0)) return [lo];
+  const raw = span / n, mag = Math.pow(10, Math.floor(Math.log10(raw)));
+  const step = [1, 2, 2.5, 5, 10].map(m => m * mag).find(st => span / st <= n) || 10 * mag;
+  const out = [];
+  for (let v = Math.ceil(lo / step - 1e-9) * step; v <= hi + 1e-9 * span; v += step) out.push(+v.toFixed(10));
+  return out;
+}
+const tickText = t => Math.abs(t) >= 1000 ? fmt(t, 0) : String(+t.toFixed(4));
+
+function frame(o) {
+  const W = o.w || 640, H = o.h || 280;
+  const m = Object.assign({l: 62, r: 14, t: 10, b: 36}, o.m || {});
+  const sx = v => m.l + (v - o.x[0]) * (W - m.l - m.r) / (o.x[1] - o.x[0]);
+  const sy = v => H - m.b - (v - o.y[0]) * (H - m.t - m.b) / (o.y[1] - o.y[0]);
+  const svg = s('svg', {viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': o.title || ''});
+  const g = s('g', {class: 'axis'});
+  for (const t of ticks(o.x[0], o.x[1], o.xt || 8)) {
+    g.append(s('line', {x1: sx(t), x2: sx(t), y1: m.t, y2: H - m.b, class: 'gridline'}));
+    g.append(s('text', {x: sx(t), y: H - m.b + 15, 'text-anchor': 'middle'}, tickText(t)));
+  }
+  for (const t of ticks(o.y[0], o.y[1], o.yt || 5)) {
+    g.append(s('line', {x1: m.l, x2: W - m.r, y1: sy(t), y2: sy(t), class: 'gridline'}));
+    g.append(s('text', {x: m.l - 6, y: sy(t) + 4, 'text-anchor': 'end'}, tickText(t)));
+  }
+  g.append(s('path', {class: 'domain', d: `M${m.l},${m.t}V${H - m.b}H${W - m.r}`, fill: 'none'}));
+  if (o.xl) g.append(s('text', {x: (m.l + W - m.r) / 2, y: H - 4, 'text-anchor': 'middle'}, o.xl));
+  if (o.yl) g.append(s('text', {x: 12, y: (m.t + H - m.b) / 2, 'text-anchor': 'middle', transform: `rotate(-90 12 ${(m.t + H - m.b) / 2})`}, o.yl));
+  svg.append(g);
+  return {svg, sx, sy, W, H, m, o};
+}
+function pathOf(f, xs, ys) {
+  let d = '';
+  for (let j = 0; j < xs.length; j++) if (isNum(xs[j]) && isNum(ys[j])) d += (d ? 'L' : 'M') + f.sx(xs[j]).toFixed(1) + ',' + f.sy(ys[j]).toFixed(1);
+  return d;
+}
+function vline(f, x, color, label, dash) {
+  if (!isNum(x) || x < f.o.x[0] || x > f.o.x[1]) return;
+  f.svg.append(s('line', {x1: f.sx(x), x2: f.sx(x), y1: f.m.t, y2: f.H - f.m.b, stroke: color, 'stroke-width': 1.5, 'stroke-dasharray': dash || '5 4'}));
+  if (label) f.svg.append(s('text', {x: f.sx(x) - 4, y: f.m.t + 11, 'text-anchor': 'end', 'font-size': 11, fill: color}, label));
+}
+function hline(f, y, color, label, dash) {
+  if (!isNum(y) || y < f.o.y[0] || y > f.o.y[1]) return;
+  f.svg.append(s('line', {x1: f.m.l, x2: f.W - f.m.r, y1: f.sy(y), y2: f.sy(y), stroke: color, 'stroke-width': 1.5, 'stroke-dasharray': dash || '5 4'}));
+  if (label) f.svg.append(s('text', {x: f.W - f.m.r - 4, y: f.sy(y) - 5, 'text-anchor': 'end', 'font-size': 11, fill: color}, label));
+}
+const tip = document.getElementById('tip');
+function showTip(ev, text) { tip.textContent = text; tip.style.display = 'block'; tip.style.left = (ev.clientX + 14) + 'px'; tip.style.top = (ev.clientY + 12) + 'px'; }
+function hideTip() { tip.style.display = 'none'; }
+function hover(f, xs, describe) {
+  const guide = s('line', {y1: f.m.t, y2: f.H - f.m.b, stroke: '#8792a6', 'stroke-width': 1, visibility: 'hidden'});
+  const ov = s('rect', {class: 'overlay', x: f.m.l, y: f.m.t, width: f.W - f.m.l - f.m.r, height: f.H - f.m.t - f.m.b, fill: 'transparent'});
+  ov.addEventListener('mousemove', ev => {
+    const box = f.svg.getBoundingClientRect();
+    const px = (ev.clientX - box.left) * f.W / box.width;
+    const x = f.o.x[0] + (px - f.m.l) * (f.o.x[1] - f.o.x[0]) / (f.W - f.m.l - f.m.r);
+    let lo = 0, hi = xs.length - 1;
+    while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (xs[mid] < x) lo = mid; else hi = mid; }
+    const j = Math.abs(xs[lo] - x) <= Math.abs(xs[hi] - x) ? lo : hi;
+    guide.setAttribute('x1', f.sx(xs[j])); guide.setAttribute('x2', f.sx(xs[j])); guide.setAttribute('visibility', 'visible');
+    showTip(ev, describe(j));
+  });
+  ov.addEventListener('mouseleave', () => { guide.setAttribute('visibility', 'hidden'); hideTip(); });
+  f.svg.append(guide, ov);
+}
+
+function dayRange(r) {
+  const req = r.requirements ? r.requirements.find(q => q.id === 'arrival_deadline') : null;
+  const hist = r.history.day;
+  return Math.max(hist[hist.length - 1], req ? req.limit : 0) * 1.04;
+}
+function deadline(r) { const q = r.requirements.find(q => q.id === 'arrival_deadline'); return q ? q.limit : null; }
+function minMass(r) { const q = r.requirements.find(q => q.id === 'arrival_mass'); return q ? q.limit : null; }
+
+function chartOrbit(r) {
+  const H = r.history, xmax = dayRange(r);
+  const top = Math.max(...H.apogee_altitude_km) * 1.06;
+  const f = frame({x: [0, xmax], y: [0, top], xl: 'days since separation', yl: 'altitude, km', title: 'Perigee and apogee altitude'});
+  const geo = r.model.constants.geo_radius_m / 1000 - r.model.constants.earth_radius_m / 1000;
+  hline(f, geo, 'var(--geo)', 'GEO ' + fmt(geo, 0) + ' km', '2 3');
+  f.svg.append(s('path', {class: 'series', d: pathOf(f, H.day, H.apogee_altitude_km), stroke: 'var(--elec)'}));
+  f.svg.append(s('path', {class: 'series', d: pathOf(f, H.day, H.perigee_altitude_km), stroke: '#7fa7e8'}));
+  for (const b of r.transfer.chemical.burns) f.svg.append(s('line', {x1: f.sx(b.day), x2: f.sx(b.day), y1: f.sy(0), y2: f.sy(top * 0.97), stroke: 'var(--chem)', 'stroke-width': 2}));
+  vline(f, deadline(r), 'var(--no)', 'deadline day ' + fmt(deadline(r), 0));
+  if (r.transfer.arrival) f.svg.append(s('circle', {cx: f.sx(r.transfer.arrival.day), cy: f.sy(geo), r: 5, fill: 'var(--yes)', stroke: '#fff', 'stroke-width': 1.5}));
+  hover(f, H.day, j => `day ${fmt(H.day[j], 2)} (${H.phase[j]})\napogee ${fmt(H.apogee_altitude_km[j], 0)} km\nperigee ${fmt(H.perigee_altitude_km[j], 0)} km\ninclination ${fmt(H.inclination_deg[j], 3)} deg\neccentricity ${fmt(H.eccentricity[j], 4)}`);
+  const host = document.getElementById('chart-orbit'); host.replaceChildren(f.svg);
+  const g = frame({h: 150, x: [0, xmax], y: [0, Math.max(...H.inclination_deg) * 1.1 || 1], yl: 'inclination, deg', title: 'Inclination', m: {b: 28}, yt: 3});
+  g.svg.append(s('path', {class: 'series', d: pathOf(g, H.day, H.inclination_deg), stroke: 'var(--accent)'}));
+  for (const b of r.transfer.chemical.burns) g.svg.append(s('line', {x1: g.sx(b.day), x2: g.sx(b.day), y1: g.sy(0), y2: g.m.t, stroke: 'var(--chem)', 'stroke-width': 2}));
+  vline(g, deadline(r), 'var(--no)', null);
+  hover(g, H.day, j => `day ${fmt(H.day[j], 2)}\ninclination ${fmt(H.inclination_deg[j], 3)} deg`);
+  document.getElementById('chart-incl').replaceChildren(g.svg);
+}
+
+function chartMass(r) {
+  const H = r.history, xmax = dayRange(r), mmin = minMass(r);
+  const lo = Math.min(...H.mass_kg, mmin) * 0.97, hi = Math.max(...H.mass_kg) * 1.01;
+  const f = frame({x: [0, xmax], y: [lo, hi], xl: 'days since separation', yl: 'mass, kg', title: 'Mass'});
+  hline(f, mmin, 'var(--yes)', 'minimum ' + fmt(mmin, 0) + ' kg');
+  vline(f, deadline(r), 'var(--no)', 'deadline day ' + fmt(deadline(r), 0));
+  f.svg.append(s('path', {class: 'series', d: pathOf(f, H.day, H.mass_kg), stroke: 'var(--ink)'}));
+  if (r.transfer.arrival) f.svg.append(s('circle', {cx: f.sx(r.transfer.arrival.day), cy: f.sy(r.transfer.arrival.mass_kg), r: 5, fill: 'var(--yes)', stroke: '#fff', 'stroke-width': 1.5}));
+  hover(f, H.day, j => `day ${fmt(H.day[j], 2)} (${H.phase[j]})\nmass ${fmt(H.mass_kg[j], 1)} kg`);
+  document.getElementById('chart-mass').replaceChildren(f.svg);
+  const nmax = Math.max(1, ...H.thrusters_operating);
+  const g = frame({h: 160, x: [0, xmax], y: [0, nmax], yl: 'thrusters / fraction', title: 'Electric thrust', m: {b: 28}, yt: Math.min(4, nmax + 1)});
+  const el = H.day.map((d, j) => H.phase[j] === 'electric' ? j : -1).filter(j => j >= 0);
+  const pick = (col) => el.map(j => H[col][j]);
+  const days = pick('day');
+  let step = '';
+  days.forEach((d, k) => { const y = g.sy(H.thrusters_operating[el[k]]).toFixed(1); step += (k ? `H${g.sx(d).toFixed(1)}V${y}` : `M${g.sx(d).toFixed(1)},${y}`); });
+  g.svg.append(s('path', {class: 'series', d: step, stroke: 'var(--chem)'}));
+  g.svg.append(s('path', {class: 'series', d: pathOf(g, days, pick('thrust_fraction').map(v => v * nmax)), stroke: 'var(--elec)', 'stroke-width': 1.2}));
+  vline(g, deadline(r), 'var(--no)', null);
+  hover(g, days, k => `day ${fmt(days[k], 2)}\nthrusters the array supports: ${H.thrusters_operating[el[k]]}\nfiring fraction of time: ${fmt(H.thrust_fraction[el[k]], 3)}`);
+  document.getElementById('chart-thrust').replaceChildren(g.svg,
+    h('div', {class: 'legend'}, h('span', {}, h('i', {class: 'sw', style: 'background:var(--chem)'}), 'thrusters the array supports'),
+      h('span', {}, h('i', {class: 'sw', style: 'background:var(--elec)'}), `firing fraction (duty x sunlit x steering), scaled to ${nmax}`)));
+}
+
+function chartFrontier(r) {
+  const host = document.getElementById('chart-frontier'), note = document.getElementById('frontier-note');
+  const F = r.frontier || [];
+  const pts = F.filter(p => p.status === 'computed');
+  if (!pts.length) { host.replaceChildren(h('p', {class: 'note', text: 'No frontier study in this scenario.'})); note.replaceChildren(); return; }
+  const dl = deadline(r), mm = minMass(r), plan = r.answer;
+  const xs = pts.map(p => p.arrival_day).concat([dl, plan.arrival_day].filter(isNum));
+  const ys = pts.map(p => p.arrival_mass_kg).concat([mm, plan.arrival_mass_kg].filter(isNum));
+  const xmax = Math.max(...xs) * 1.08, ylo = Math.min(...ys) * 0.97, yhi = Math.max(...ys) * 1.02;
+  const f = frame({x: [0, xmax], y: [ylo, yhi], xl: 'GEO arrival, days since separation', yl: 'mass at GEO arrival, kg', title: 'Payload time frontier', h: 300});
+  const fx = Math.min(f.sx(dl), f.W - f.m.r), fy = f.sy(Math.min(Math.max(mm, ylo), yhi));
+  f.svg.insertBefore(s('rect', {x: f.m.l, y: f.m.t, width: Math.max(0, fx - f.m.l), height: Math.max(0, fy - f.m.t), fill: 'var(--feasible)'}), f.svg.firstChild.nextSibling);
+  vline(f, dl, 'var(--no)', 'deadline day ' + fmt(dl, 0));
+  hline(f, mm, 'var(--yes)', 'minimum ' + fmt(mm, 0) + ' kg');
+  f.svg.append(s('path', {class: 'series', d: pathOf(f, pts.map(p => p.arrival_day), pts.map(p => p.arrival_mass_kg)), stroke: '#9aa3b2', 'stroke-width': 1.2}));
+  for (const p of pts) {
+    const color = p.meets_both === true ? 'var(--yes)' : p.meets_both === false ? 'var(--no)' : 'var(--warn)';
+    const c = s('circle', {class: 'fpoint' + (p.meets_both === null ? ' withheld' : ''), cx: f.sx(p.arrival_day), cy: f.sy(p.arrival_mass_kg), r: 6, fill: p.within_loads === true ? color : '#fff', stroke: color, 'stroke-width': 2});
+    c.addEventListener('mousemove', ev => showTip(ev, `chemical share ${fmt(p.chemical_fraction, 2)}: ${p.burns} burn(s) to perigee ${fmt(p.target_perigee_altitude_km, 0)} km, inclination ${fmt(p.target_inclination_deg, 2)} deg\narrival day ${fmt(p.arrival_day, 1)}, mass ${fmt(p.arrival_mass_kg, 1)} kg\nchemical ${fmt(p.chemical_delta_v_m_s, 0)} m/s, ${fmt(p.chemical_propellant_kg, 1)} kg; electric ${fmt(p.electric_delta_v_m_s, 0)} m/s, ${fmt(p.electric_propellant_kg, 1)} kg\nplane after the burns ${fmt(p.inclination_after_burns_deg, 3)} deg\nwithin loaded propellant: ${tri(p.within_loads)}; meets every requirement: ${tri(p.meets_both)}${p.reason ? '\n' + p.reason : ''}`));
+    c.addEventListener('mouseleave', hideTip);
+    f.svg.append(c, s('text', {x: f.sx(p.arrival_day) + 8, y: f.sy(p.arrival_mass_kg) - 7, 'font-size': 11, fill: 'var(--muted)'}, fmt(p.chemical_fraction, 1)));
+  }
+  if (isNum(plan.arrival_day) && isNum(plan.arrival_mass_kg)) {
+    const x = f.sx(plan.arrival_day), y = f.sy(plan.arrival_mass_kg);
+    f.svg.append(s('path', {class: 'plan', d: `M${x},${y - 9}L${x + 9},${y}L${x},${y + 9}L${x - 9},${y}Z`, fill: 'var(--accent)', stroke: '#fff', 'stroke-width': 1.5}));
+  }
+  host.replaceChildren(f.svg);
+  const other = F.filter(p => p.status !== 'computed');
+  const shares = list => list.length ? list.map(p => fmt(p.chemical_fraction, 1)).join(', ') : 'none';
+  const feasible = pts.filter(p => p.meets_both === true), withheld = pts.filter(p => p.meets_both === null);
+  const overLoad = pts.filter(p => p.meets_mass === true && p.meets_deadline === true && p.within_loads === false);
+  note.replaceChildren(h('p', {class: 'note'},
+    `Labels are the chemical share s (0 = all electric, 1 = all chemical). Shares meeting every requirement of the verdict, loads included, in all checked states: ${shares(feasible)}. Meeting mass and deadline but needing more propellant than loaded: ${shares(overLoad)}. Withheld (the checked states disagree): ${shares(withheld)}.`,
+    other.length ? ` Not computed: ${other.map(p => `s=${fmt(p.chemical_fraction, 1)} (${p.status}: ${p.reason})`).join('; ')}.` : ''));
+}
+
+function chartContract(r) {
+  const host = document.getElementById('chart-contract'), money = document.getElementById('money');
+  const sv = r.service;
+  if (!sv) { host.replaceChildren(h('p', {class: 'note', text: 'No handover service in this scenario.'})); money.replaceChildren(); return; }
+  if (sv.status !== 'evaluated') { host.replaceChildren(h('p', {class: 'note', text: sv.reason})); money.replaceChildren(); return; }
+  const plan = sv.plan, arr = r.transfer.arrival.day, chemEnd = r.transfer.chemical.end_day, elecStart = r.transfer.electric.start_day;
+  const rows = [{label: 'Transfer'}, {label: 'Acquisition'}].concat(plan.events.map(e => ({label: e.customer})));
+  const ends = plan.events.map(e => Math.max(e.handover_day || 0, e.deadline_day)).concat([deadline(r), arr]);
+  const xmax = Math.max(...ends) * 1.06;
+  const rowH = 30, H = 34 + rows.length * rowH;
+  const f = frame({x: [0, xmax], y: [0, rows.length], h: H, m: {l: 96, t: 8, b: 30}, xl: 'days since separation', title: 'Contract timeline', yt: 1});
+  f.svg.querySelectorAll('.axis text').forEach(t => { if (t.getAttribute('text-anchor') === 'end') t.remove(); });
+  const yOf = k => f.m.t + k * rowH + 6;
+  const bar = (k, x0, x1, color, label, cls) => {
+    if (!isNum(x0) || !isNum(x1)) return;
+    const b = s('rect', {class: 'cbar ' + (cls || ''), x: f.sx(x0), y: yOf(k), width: Math.max(1.5, f.sx(x1) - f.sx(x0)), height: rowH - 12, rx: 3, fill: color});
+    b.addEventListener('mousemove', ev => showTip(ev, `${label}\nday ${fmt(x0, 2)} to ${fmt(x1, 2)} (${fmt(x1 - x0, 2)} days)`));
+    b.addEventListener('mouseleave', hideTip);
+    f.svg.append(b);
+  };
+  const mark = (k, x, color, label) => {
+    if (!isNum(x)) return;
+    f.svg.append(s('path', {d: `M${f.sx(x)},${yOf(k) - 3}V${yOf(k) + rowH - 9}`, stroke: color, 'stroke-width': 2.5}));
+    f.svg.append(s('text', {x: f.sx(x) + 4, y: yOf(k) + rowH - 10, 'font-size': 10.5, fill: color}, label));
+  };
+  rows.forEach((row, k) => f.svg.append(s('text', {x: f.m.l - 8, y: yOf(k) + 13, 'text-anchor': 'end', 'font-size': 12, fill: 'var(--ink)'}, row.label)));
+  bar(0, 0, chemEnd, 'var(--chem)', 'chemical burns', 'chem');
+  bar(0, elecStart, arr, 'var(--elec)', 'electric orbit raising', 'elec');
+  mark(0, deadline(r), 'var(--no)', 'arrival deadline');
+  const first = plan.events.length ? plan.events[0].slot_arrival_day : null;
+  bar(1, arr, first, '#9aa3b2', 'station acquisition');
+  plan.events.forEach((e, j) => {
+    const k = j + 2, color = e.deadline_met === true ? 'var(--yes)' : e.deadline_met === false ? 'var(--no)' : 'var(--warn)';
+    const prev = j ? plan.events[j - 1].handover_day : arr;
+    if (!e.flown) mark(k, isNum(prev) ? prev : arr, 'var(--no)', `not flown: ${e.blocked.replace(/_/g, ' ')}`);
+    if (e.drift) bar(k, e.slot_arrival_day - e.drift.duration_days, e.slot_arrival_day, '#b7c0cf', `drift ${fmt(e.drift.angle_deg, 1)} deg from ${fmt(e.drift.from_longitude_deg, 1)} E to ${fmt(e.drift.to_longitude_deg, 1)} E, ${fmt(e.drift.propellant_kg, 2)} kg`);
+    bar(k, e.slot_arrival_day, e.handover_day, color, `${e.customer}: handover operations, ${fmt(e.cargo_mass_kg, 0)} kg released`, 'handover');
+    mark(k, e.deadline_day, 'var(--ink)', `deadline ${e.deadline_rule === 'strictly_before' ? '<' : '\u2264'} ${fmt(e.deadline_day, 0)}`);
+  });
+  host.replaceChildren(f.svg);
+  const m = plan.money;
+  const isBest = p => sv.best_order !== null && p.order.join() === sv.best_order.join();
+  const best = sv.orders_evaluated.find(isBest);
+  const why = [sv.reason, plan.reason].concat(plan.events.map(e => e.reason ? `${e.customer}: ${e.reason}` : null)).filter(Boolean);
+  money.replaceChildren(
+    why.length ? h('ul', {class: 'reasons warn', id: 'service-reasons'}, why.map(t => h('li', {text: t}))) : '',
+    h('div', {style: 'overflow-x:auto'}, h('table', {},
+      h('thead', {}, h('tr', {}, h('th', {text: 'Order'}), h('th', {text: 'Achievable'}), h('th', {class: 'num', text: 'On time'}), h('th', {class: 'num', text: `Earned ${m.unit}`}), h('th', {class: 'num', text: 'Withheld'}), h('th', {class: 'num', text: 'Forfeited'}), h('th', {class: 'num', text: 'Costs'}), h('th', {class: 'num', text: 'Balance'}), h('th', {class: 'num', text: 'Reserve kg'}))),
+      h('tbody', {}, sv.orders_evaluated.map(p => h('tr', {class: p.order.join() === plan.order.join() ? 'sel' : ''},
+        h('td', {}, p.order.join(' \u2192 '), h('div', {class: 'note', text: [p.order.join() === plan.order.join() ? 'contracted' : '', isBest(p) ? 'best' : ''].filter(Boolean).join(', ')})),
+        h('td', {class: p.achievable === true ? 'ok' : p.achievable === false ? 'bad' : 'warn', text: tri(p.achievable)}),
+        h('td', {class: 'num', text: `${p.events.filter(e => e.deadline_met === true).length} of ${p.events.length}` + (p.events.some(e => e.deadline_met === null) ? ' (some withheld)' : '')}),
+        h('td', {class: 'num', text: fmt(p.money.fees_earned, 2)}), h('td', {class: 'num', text: fmt(p.money.fees_withheld, 2)}), h('td', {class: 'num', text: fmt(p.money.fees_forfeited, 2)}),
+        h('td', {class: 'num', text: fmt(p.money.costs, 2)}), h('td', {class: 'num ' + (p.money.balance >= 0 ? 'ok' : 'bad'), text: signed(p.money.balance, 2)}),
+        h('td', {class: 'num ' + (p.reserve.met ? '' : 'bad'), text: signed(p.reserve.margin_kg, 1)})))))),
+    h('p', {class: 'note'}, `Contracted order balance ${signed(m.balance, 2)} ${m.unit}; break-even gap ${fmt(m.break_even_gap, 2)} ${m.unit}. Reserve ${fmt(plan.reserve.delta_v_m_s, 0)} m/s on ${plan.reserve.propulsion} propellant needs ${fmt(plan.reserve.required_propellant_kg, 1)} kg, ${fmt(plan.reserve.available_propellant_kg, 1)} kg available. `,
+      sv.best_order === null ? 'No order is recommended: none is achievable in every checked state.' : best && best !== plan && !isBest(plan) ? `Best order ${sv.best_order.join(' \u2192 ')}: balance ${signed(best.money.balance, 2)} ${m.unit}.` : 'The contracted order is the best evaluated.'));
+}
+
+function kv(rows) {
+  return h('table', {}, h('tbody', {}, rows.map(([k, v, cls]) => h('tr', {}, h('th', {text: k}), h('td', {class: 'num ' + (cls || '')}, v)))));
+}
+
+function renderVerdict(p) {
+  const r = p.result, host = document.getElementById('verdict');
+  if (r.status !== 'computed') {
+    const items = r.status === 'invalid' ? r.errors.map(e => `${e.path}: ${e.message}`) : r.unsupported.map(u => u.reason);
+    host.replaceChildren(h('div', {class: 'verdict'}, h('div', {class: 'badge ' + r.status, text: r.status.toUpperCase()}),
+      h('div', {}, h('div', {text: p.lever}), h('ul', {class: 'reasons'}, items.map(t => h('li', {text: t}))))));
+    return;
+  }
+  const a = r.answer, u = a.uncertainty, n = a.numerical_check;
+  const kpi = (label, v, k) => h('div', {class: 'kpi'}, h('div', {class: 'v', 'data-k': k || null, text: v}), h('div', {class: 'l', text: label}));
+  host.replaceChildren(h('div', {class: 'verdict'},
+    h('div', {}, h('div', {class: 'badge ' + a.verdict, text: a.verdict.toUpperCase()}), h('div', {class: 'note', text: p.label})),
+    h('div', {style: 'flex:1;min-width:320px'}, h('div', {style: 'font-weight:600', text: a.question}),
+      h('ul', {class: 'reasons'}, a.reasons.map(t => h('li', {text: t}))),
+      h('div', {class: 'note', text: p.lever})),
+    h('div', {class: 'kpis'},
+      kpi('GEO arrival, day', fmt(a.arrival_day, 2), 'arrival_day'),
+      kpi('time margin, days', signed(a.time_margin_days, 2)),
+      kpi('arrival mass, kg', fmt(a.arrival_mass_kg, 1), 'arrival_mass'),
+      kpi('mass margin, kg', signed(a.mass_margin_kg, 1)),
+      kpi('pessimistic edge', u ? `+${fmt(u.arrival_later_by_up_to_days, 2)} d / \u2212${fmt(u.arrival_mass_lower_by_up_to_kg, 1)} kg` : '\u2014'),
+      kpi('verdict at the edge', u ? `${u.verdict_at_bound}${u.verdict_robust ? ' (robust)' : ' (NOT robust)'}` : '\u2014'),
+      kpi('change with finer numerics', n ? `${signed(n.arrival_day_change, 2)} d, ${signed(n.arrival_mass_change_kg, 2)} kg` : '\u2014'))));
+}
+
+function renderDecisions() {
+  const host = document.getElementById('decisions');
+  const cell = (v, cls) => h('td', {class: 'num ' + (cls || ''), text: v});
+  host.replaceChildren(h('table', {},
+    h('thead', {}, h('tr', {}, ['Preset', 'Lever', 'Verdict', 'Robust', 'Arrival day', 'Arrival kg', 'Chem kg', 'Elec kg', 'Fees earned', 'Balance', 'Best order', 'Best balance'].map((t, j) => h('th', {class: j > 1 && j !== 10 ? 'num' : '', text: t})))),
+    h('tbody', {}, P.map((p, i) => {
+      const r = p.result, v = verdictOf(r);
+      const row = h('tr', {class: 'click' + (i === current ? ' sel' : ''), onclick: () => select(i)}, h('td', {text: p.label}), h('td', {class: 'note', text: p.lever}));
+      if (r.status !== 'computed') { row.append(cell(v.toUpperCase(), 'warn'), h('td', {colspan: 9, class: 'note', text: (r.unsupported || r.errors || []).map(x => x.code || x.path).join(', ')})); return row; }
+      const sv = r.service && r.service.status === 'evaluated' ? r.service : null;
+      const best = sv && sv.best_order ? sv.orders_evaluated.find(q => q.order.join() === sv.best_order.join()) : null;
+      const chem = r.requirements.find(q => q.id === 'chemical_propellant'), elec = r.requirements.find(q => q.id === 'electric_propellant');
+      row.append(cell(v.toUpperCase(), v === 'yes' ? 'ok' : v === 'no' ? 'bad' : 'warn'), cell(r.answer.uncertainty ? (r.answer.uncertainty.verdict_robust ? 'yes' : 'no') : '\u2014', r.answer.uncertainty && !r.answer.uncertainty.verdict_robust ? 'warn' : ''),
+        cell(fmt(r.answer.arrival_day, 1)), cell(fmt(r.answer.arrival_mass_kg, 0)),
+        cell(fmt(chem.value, 0), chem.met ? '' : 'bad'), cell(fmt(elec.value, 0), elec.met ? '' : 'bad'),
+        cell(sv ? fmt(sv.plan.money.fees_earned, 2) : '\u2014'), cell(sv ? signed(sv.plan.money.balance, 2) : '\u2014', sv ? (sv.plan.money.balance >= 0 ? 'ok' : 'bad') : ''),
+        h('td', {text: sv ? (sv.best_order ? sv.best_order.join(' \u2192 ') : 'none') : '\u2014'}), cell(best ? signed(best.money.balance, 2) : '\u2014'));
+      return row;
+    }))));
+}
+
+function renderRequirements(r) {
+  const host = document.getElementById('requirements');
+  const a = r.answer, u = a.uncertainty, n = a.numerical_check;
+  host.replaceChildren(
+    h('table', {}, h('thead', {}, h('tr', {}, ['Requirement', 'Value', 'Rule', 'Limit', 'Margin', 'Met', 'Settled'].map((t, j) => h('th', {class: j && j < 5 ? 'num' : '', text: t})))),
+      h('tbody', {}, r.requirements.map(q => h('tr', {}, h('td', {text: `${q.quantity} (${q.unit})`}), h('td', {class: 'num', text: fmt(q.value, 2)}), h('td', {class: 'num', text: q.rule}),
+        h('td', {class: 'num', text: fmt(q.limit, 2)}), h('td', {class: 'num', text: signed(q.margin, 2)}), h('td', {}, yesNo(q.met)), h('td', {class: q.settled ? '' : 'warn', text: q.settled ? 'yes' : 'no: open'}))))),
+    u ? h('div', {}, h('h3', {text: 'Model-error allowance and numerical band'}), h('ul', {class: 'plain'}, u.basis.map(t => h('li', {text: t})))) : '',
+    n ? h('p', {class: 'note', text: `Numerical check: rerun at step ${fmt(n.refined_step_days, 3)} days and ${n.refined_nodes_per_orbit} nodes per orbit moves arrival by ${signed(n.arrival_day_change, 3)} days and ${signed(n.arrival_mass_change_kg, 3)} kg (band \u00b1${fmt(n.band_days, 3)} days, \u00b1${fmt(n.band_kg, 3)} kg); verdict ${n.verdict_unchanged ? 'unchanged' : 'CHANGED'}.`}) : '');
+}
+
+function renderTransfer(r) {
+  const t = r.transfer, c = t.chemical, e = t.electric, io = t.initial_orbit;
+  document.getElementById('transfer').replaceChildren(
+    kv([['initial orbit', `${fmt(io.perigee_altitude_km, 0)} x ${fmt(io.apogee_altitude_km, 0)} km, ${fmt(io.inclination_deg, 2)} deg`],
+        ['chemical phase', `${c.burns.length} burn(s), ${fmt(c.delta_v_m_s, 1)} m/s, ${fmt(c.propellant_kg, 1)} kg, ends day ${fmt(c.end_day, 2)}`],
+        ['after the burns', `${fmt(c.orbit_after.perigee_altitude_km, 0)} x ${fmt(c.orbit_after.apogee_altitude_km, 0)} km, ${fmt(c.orbit_after.inclination_deg, 2)} deg`],
+        ['electric phase', `${e.status}, day ${fmt(e.start_day, 2)} to ${fmt(e.end_day, 2)} (${fmt(e.duration_days, 1)} days)`],
+        ['electric velocity change', `${fmt(e.delta_v_m_s, 1)} m/s, ${fmt(e.propellant_kg, 1)} kg`],
+        ['thrusting', `${fmt(e.thrusting_hours, 0)} h; ${fmt(e.thruster_hours_total, 0)} thruster-hours; ${fmt(e.revolutions, 1)} revolutions`],
+        ['eclipse / coast fraction', `${fmt(100 * e.eclipse_fraction, 2)} % / ${fmt(100 * e.coast_fraction, 2)} %`],
+        ['thrusters operating', `${e.thrusters_operating_min} to ${e.thrusters_operating_max}`],
+        ['lowest perigee', `${fmt(e.min_perigee_altitude_km, 0)} km`],
+        ['largest acceleration', `${fmt(1e3 * e.max_acceleration_m_s2, 4)} mm/s\u00b2`]]),
+    c.burns.length ? h('div', {}, h('h3', {text: 'Chemical burns (apogee, impulsive)'}), h('table', {},
+      h('thead', {}, h('tr', {}, ['#', 'Day', 'dV m/s', 'kg', 'Burn s', 'Arc deg', 'Perigee km', 'Incl. deg'].map(x => h('th', {class: 'num', text: x})))),
+      h('tbody', {}, c.burns.map(b => h('tr', {}, [b.index, fmt(b.day, 2), fmt(b.delta_v_m_s, 1), fmt(b.propellant_kg, 1), fmt(b.duration_s, 0), fmt(b.arc_deg, 2), fmt(b.perigee_altitude_after_km, 0), fmt(b.inclination_after_deg, 3)].map(x => h('td', {class: 'num', text: x}))))))) : '');
+}
+
+function renderEnvelope(r) {
+  const ch = r.envelope.checks;
+  document.getElementById('envelope').replaceChildren(
+    h('table', {}, h('thead', {}, h('tr', {}, ['Check', 'Value', 'Rule', 'Limit', 'Inside', 'Why'].map((t, j) => h('th', {class: j && j < 4 ? 'num' : '', text: t})))),
+      h('tbody', {}, ch.map(c => h('tr', {}, h('td', {text: c.id}), h('td', {class: 'num', text: fmt(c.value, 6)}), h('td', {class: 'num', text: c.rule}), h('td', {class: 'num', text: fmt(c.limit, 6)}), h('td', {}, yesNo(c.inside)), h('td', {class: 'note', text: c.note}))))),
+    h('div', {class: 'two'}, h('div', {}, h('h3', {text: 'Assumptions'}), h('ul', {class: 'plain'}, r.assumptions.map(t => h('li', {text: t})))),
+      h('div', {}, h('h3', {text: 'Limits'}), h('ul', {class: 'plain'}, r.limits.map(t => h('li', {text: t}))))));
+}
+
+function select(i) {
+  current = i;
+  const p = P[i], r = p.result;
+  document.querySelectorAll('#presets button').forEach((b, j) => b.setAttribute('aria-pressed', String(j === i)));
+  renderVerdict(p);
+  renderDecisions();
+  const computed = r.status === 'computed';
+  for (const id of ['chart-orbit', 'chart-incl', 'chart-mass', 'chart-thrust', 'chart-frontier', 'frontier-note', 'chart-contract', 'money', 'requirements', 'transfer', 'envelope'])
+    if (!computed) document.getElementById(id).replaceChildren(id === 'chart-orbit' ? h('p', {class: 'note', text: 'No computed result for this preset.'}) : '');
+  if (computed) { chartOrbit(r); chartMass(r); chartFrontier(r); chartContract(r); renderRequirements(r); renderTransfer(r); renderEnvelope(r); }
+  if (location.hash !== '#selftest') history.replaceState(null, '', '#' + p.id);
+}
+
+function init() {
+  const base = P[0].result;
+  document.getElementById('title').textContent = base.case.title;
+  document.getElementById('subtitle').textContent = `${base.case.id} \u00b7 separation ${base.case.epoch_utc} \u00b7 ${base.case.origin}`;
+  document.getElementById('footer').textContent = `Generated ${DATA.generated_utc} by vecteur_mobility ${DATA.package_version} (engine build ${base.model.engine_build.slice(0, 19)}); scenario sha256 ${base.model.input_sha256}. Every number on this page is engine output; nothing is drawn from other sources. Open with #selftest to run the page's rendering checks.`;
+  const bar = document.getElementById('presets');
+  P.forEach((p, i) => {
+    const v = verdictOf(p.result), color = v === 'yes' ? 'var(--yes)' : v === 'no' ? 'var(--no)' : 'var(--warn)';
+    bar.append(h('button', {type: 'button', title: p.lever, 'aria-pressed': 'false', onclick: () => select(i)}, h('span', {class: 'dot', style: `background:${color}`}), p.label));
+  });
+  const fromHash = P.findIndex(p => '#' + p.id === location.hash);
+  select(fromHash >= 0 ? fromHash : 0);
+}
+
+function selfTest() {
+  const checks = [];
+  const check = (name, ok, info) => checks.push({name, ok: Boolean(ok), info: info === undefined ? null : String(info)});
+  P.forEach((p, i) => {
+    select(i);
+    const r = p.result;
+    const badge = document.querySelector('#verdict .badge');
+    check(`${p.id}: verdict badge matches the result`, badge && badge.textContent === verdictOf(r).toUpperCase(), badge && badge.textContent);
+    check(`${p.id}: decision table has every preset`, document.querySelectorAll('#decisions tbody tr').length === P.length);
+    if (r.status !== 'computed') return;
+    const shown = document.querySelector('#verdict [data-k=arrival_day]');
+    check(`${p.id}: arrival day shown equals the result`, shown && shown.textContent === fmt(r.answer.arrival_day, 2), shown && shown.textContent);
+    for (const id of ['chart-orbit', 'chart-incl', 'chart-mass', 'chart-thrust', 'chart-frontier']) {
+      const svg = document.querySelector('#' + id + ' svg');
+      const box = svg ? svg.getBoundingClientRect() : {width: 0, height: 0};
+      check(`${p.id}: ${id} painted with a size`, box.width > 200 && box.height > 80, `${Math.round(box.width)}x${Math.round(box.height)}`);
+    }
+    const lines = [...document.querySelectorAll('#chart-orbit path.series')];
+    const lengths = lines.map(e => e.getTotalLength());
+    check(`${p.id}: perigee and apogee lines drawn`, lines.length === 2 && lengths.every(v => v > 0) && lengths[0] + lengths[1] > 100, lengths.map(Math.round).join(','));
+    const massLine = document.querySelector('#chart-mass path.series');
+    check(`${p.id}: mass line drawn`, massLine && massLine.getTotalLength() > 100);
+    const expected = (r.frontier || []).filter(f => f.status === 'computed').length;
+    check(`${p.id}: one frontier point per computed share`, document.querySelectorAll('#chart-frontier .fpoint').length === expected, expected);
+    const withheld = (r.frontier || []).filter(f => f.status === 'computed' && f.meets_both === null).length;
+    check(`${p.id}: withheld frontier points marked`, document.querySelectorAll('#chart-frontier .fpoint.withheld').length === withheld, withheld);
+    if (r.answer.verdict === 'open') check(`${p.id}: an open verdict says why`, r.answer.reasons.some(t => /kept open/.test(t)) && document.querySelector('#verdict .reasons').textContent.includes('kept open'));
+    if (r.service && r.service.status === 'evaluated') {
+      const bars = document.querySelectorAll('#chart-contract .handover').length;
+      check(`${p.id}: one handover bar per flown handover`, bars === r.service.plan.events.filter(e => e.flown).length, bars);
+      const reasons = document.querySelectorAll('#service-reasons li').length;
+      const expectedReasons = [r.service.reason, r.service.plan.reason].concat(r.service.plan.events.map(e => e.reason)).filter(Boolean).length;
+      check(`${p.id}: every service reason shown`, reasons === expectedReasons, `${reasons} of ${expectedReasons}`);
+      const rows = document.querySelectorAll('#money tbody tr').length;
+      check(`${p.id}: one money row per evaluated order`, rows === r.service.orders_evaluated.length, rows);
+    }
+  });
+  select(0);
+  const ov = document.querySelector('#chart-orbit .overlay');
+  if (ov) {
+    const b = ov.getBoundingClientRect();
+    ov.dispatchEvent(new MouseEvent('mousemove', {clientX: b.left + b.width / 2, clientY: b.top + b.height / 2, bubbles: true}));
+    check('hover readout appears on the orbit chart', tip.style.display === 'block' && /day /.test(tip.textContent), tip.textContent.split('\n')[0]);
+    ov.dispatchEvent(new MouseEvent('mouseleave', {bubbles: true}));
+  }
+  const ok = checks.length > 0 && checks.every(c => c.ok) && ERRORS.length === 0;
+  const out = document.getElementById('selftest');
+  out.textContent = JSON.stringify({ok, presets: P.length, checks, errors: ERRORS});
+  out.hidden = false;
+  document.body.setAttribute('data-selftest', ok ? 'pass' : 'fail');
+}
+
+try { init(); if (location.hash === '#selftest') selfTest(); }
+catch (err) { ERRORS.push(String(err && err.stack || err)); const out = document.getElementById('selftest'); out.textContent = JSON.stringify({ok: false, errors: ERRORS}); out.hidden = false; }
+</script>
+</body>
+</html>

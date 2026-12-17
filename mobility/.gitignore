@@ -1,0 +1,11 @@
+# Build and run artefacts: never tracked.
+/target/
+/dist/
+/build/
+/.check/
+__pycache__/
+*.so
+*.pyd
+*.whl
+*.egg-info/
+.pytest_cache/

@@ -1,0 +1,131 @@
+{
+ "schema": "vecteur.constellation.scenario/1",
+ "kind": "coverage_screen",
+ "label": "Next-pass wait at 0-60 deg latitude, 550 km / 55 deg Walker options, 10 deg mask",
+ "inputs": {
+  "constellations": [
+   {
+    "name": "36/9/4",
+    "walker": {
+     "pattern": "delta",
+     "satellites": 36,
+     "planes": 9,
+     "phasing": 4,
+     "altitude_km": 550.0,
+     "inclination_deg": 55.0,
+     "raan0_deg": 0.0,
+     "arg_lat0_deg": 0.0,
+     "perturbation": "j2_secular"
+    }
+   },
+   {
+    "name": "40/10/5",
+    "walker": {
+     "pattern": "delta",
+     "satellites": 40,
+     "planes": 10,
+     "phasing": 5,
+     "altitude_km": 550.0,
+     "inclination_deg": 55.0,
+     "raan0_deg": 0.0,
+     "arg_lat0_deg": 0.0,
+     "perturbation": "j2_secular"
+    }
+   },
+   {
+    "name": "48/12/5",
+    "walker": {
+     "pattern": "delta",
+     "satellites": 48,
+     "planes": 12,
+     "phasing": 5,
+     "altitude_km": 550.0,
+     "inclination_deg": 55.0,
+     "raan0_deg": 0.0,
+     "arg_lat0_deg": 0.0,
+     "perturbation": "j2_secular"
+    }
+   }
+  ],
+  "elevation_mask_deg": 10.0,
+  "sites": [
+   {
+    "id": "lat00",
+    "lat_deg": 0.0,
+    "lon_deg": 0.0
+   },
+   {
+    "id": "lat05",
+    "lat_deg": 5.0,
+    "lon_deg": 0.0
+   },
+   {
+    "id": "lat10",
+    "lat_deg": 10.0,
+    "lon_deg": 0.0
+   },
+   {
+    "id": "lat15",
+    "lat_deg": 15.0,
+    "lon_deg": 0.0
+   },
+   {
+    "id": "lat20",
+    "lat_deg": 20.0,
+    "lon_deg": 0.0
+   },
+   {
+    "id": "lat25",
+    "lat_deg": 25.0,
+    "lon_deg": 0.0
+   },
+   {
+    "id": "lat30",
+    "lat_deg": 30.0,
+    "lon_deg": 0.0
+   },
+   {
+    "id": "lat35",
+    "lat_deg": 35.0,
+    "lon_deg": 0.0
+   },
+   {
+    "id": "lat40",
+    "lat_deg": 40.0,
+    "lon_deg": 0.0
+   },
+   {
+    "id": "lat45",
+    "lat_deg": 45.0,
+    "lon_deg": 0.0
+   },
+   {
+    "id": "lat50",
+    "lat_deg": 50.0,
+    "lon_deg": 0.0
+   },
+   {
+    "id": "lat55",
+    "lat_deg": 55.0,
+    "lon_deg": 0.0
+   },
+   {
+    "id": "lat60",
+    "lat_deg": 60.0,
+    "lon_deg": 0.0
+   }
+  ],
+  "horizon_h": 96.0,
+  "sample_step_s": 15.0,
+  "access_step_s": 30.0,
+  "wait_quantile": 0.95,
+  "wait_limit_min": 15.0,
+  "comparison": "at_most",
+  "random_check": {
+   "samples": 400,
+   "seed": 7,
+   "confidence": 0.95
+  },
+  "list_windows": false
+ }
+}

@@ -1,0 +1,114 @@
+{
+ "schema": "vecteur.mobility.scenario/1",
+ "case": {
+  "id": "electric-156kg-relocation",
+  "title": "Electric load 156 kg and a far second slot: relocation without propellant, no order recommended",
+  "origin": "Synthetic: the package fixture with the stated levers moved. No customer, vendor or mission data."
+ },
+ "epoch_utc": "2027-02-20T00:00:00Z",
+ "spacecraft": {
+  "separated_mass_kg": 2000.0,
+  "chemical_propellant_loaded_kg": 330.0,
+  "electric_propellant_loaded_kg": 156.0
+ },
+ "initial_orbit": {
+  "perigee_altitude_km": 250.0,
+  "apogee_altitude_km": 35786.0,
+  "inclination_deg": 6.0,
+  "raan_deg": 100.0,
+  "argument_of_perigee_deg": 178.0
+ },
+ "chemical_engine": {
+  "thrust_n": 400.0,
+  "isp_s": 318.0
+ },
+ "chemical_phase": {
+  "target_perigee_altitude_km": 5500.0,
+  "target_inclination_deg": 3.3,
+  "burns": 2,
+  "revolutions_before_first_burn": 2,
+  "revolutions_between_burns": 1
+ },
+ "electric_propulsion": {
+  "thrusters_installed": 2,
+  "thrust_per_thruster_mn": 150.0,
+  "isp_s": 1800.0,
+  "input_power_per_thruster_w": 2700.0,
+  "array_power_bol_w": 7000.0,
+  "bus_power_w": 900.0,
+  "array_power_loss_per_year": 0.05,
+  "duty_cycle": 0.95,
+  "start_delay_days": 3.0
+ },
+ "electric_steering": {
+  "law": "q_law",
+  "weights": {
+   "semi_major_axis": 1.0,
+   "eccentricity": 1.0,
+   "inclination": 1.0
+  },
+  "coast_effectivity_threshold": 0.0
+ },
+ "arrival": {
+  "semi_major_axis_tolerance_km": 25.0,
+  "eccentricity_tolerance": 0.001,
+  "inclination_tolerance_deg": 0.05,
+  "max_transfer_days": 400.0
+ },
+ "force_model": {
+  "j2": true,
+  "earth_shadow": true
+ },
+ "numerics": {
+  "step_days": 0.5,
+  "nodes_per_orbit": 96
+ },
+ "requirements": {
+  "min_arrival_mass_kg": 1400.0,
+  "arrival_deadline_day": 150.0,
+  "arrival_deadline_rule": "strictly_before"
+ },
+ "service": {
+  "station_acquisition_days": 4.0,
+  "max_drift_rate_deg_per_day": 10.0,
+  "reserve": {
+   "delta_v_m_s": 150.0,
+   "propulsion": "electric"
+  },
+  "customers": [
+   {
+    "id": "client-a",
+    "cargo_mass_kg": 260.0,
+    "longitude_deg": 31.0,
+    "handover_operations_days": 3.0,
+    "deadline_day": 140.0,
+    "deadline_rule": "on_or_before",
+    "fee": 9.0
+   },
+   {
+    "id": "client-b",
+    "cargo_mass_kg": 200.0,
+    "longitude_deg": 211.0,
+    "handover_operations_days": 3.0,
+    "deadline_day": 400.0,
+    "deadline_rule": "on_or_before",
+    "fee": 7.5
+   }
+  ],
+  "order": [
+   "client-a",
+   "client-b"
+  ],
+  "money": {
+   "unit": "MEUR",
+   "mission_cost": 12.0,
+   "operations_cost_per_day": 0.01
+  }
+ },
+ "study": {
+  "chemical_fraction_points": [
+   0.0
+  ],
+  "evaluate_all_orders": true
+ }
+}

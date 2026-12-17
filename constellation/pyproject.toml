@@ -1,0 +1,31 @@
+[build-system]
+requires = ["maturin==1.14.1"]
+build-backend = "maturin"
+
+[project]
+name = "vecteur-constellation"
+dynamic = ["version"]
+description = "Store-and-forward constellation service model: which fleet meets an update promise, and why."
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = []
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Rust",
+    "Topic :: Scientific/Engineering :: Physics",
+    "Private :: Do Not Upload",
+]
+
+[project.scripts]
+vecteur-constellation = "vecteur_constellation.__main__:main"
+
+[tool.maturin]
+manifest-path = "crates/python/Cargo.toml"
+python-source = "python"
+module-name = "vecteur_constellation._core"
+strip = true
+
+# No dependency inventory in the wheel: maturin 1.14.1 writes the absolute build directory
+# into it by default.
+[tool.maturin.sbom]
+rust = false

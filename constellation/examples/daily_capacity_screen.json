@@ -1,0 +1,136 @@
+{
+ "schema": "vecteur.constellation.scenario/1",
+ "kind": "daily_capacity_screen",
+ "label": "Spec screening case at 18 % loss: 40,000 vessels, 96 reports/day, 125,000 msgs/sat/day gross",
+ "inputs": {
+  "vessels": 40000,
+  "report_interval_min": 15,
+  "loss_percent": 18.0,
+  "capacity_sources": [
+   {
+    "id": "sheet-gross",
+    "msgs_per_sat_per_day": 125000.0,
+    "basis": "gross",
+    "locator": "illustrative example assumption: rating before losses"
+   },
+   {
+    "id": "sheet-net",
+    "msgs_per_sat_per_day": 125000.0,
+    "basis": "net",
+    "locator": "illustrative example assumption: supplier states the rating is net at its operating point"
+   }
+  ],
+  "selected_source": "sheet-gross",
+  "margin_comparison": "inclusive",
+  "options": [
+   {
+    "satellites": 24,
+    "planes": 12,
+    "walker": {
+     "pattern": "delta",
+     "satellites": 24,
+     "planes": 12,
+     "phasing": 3,
+     "altitude_km": 550.0,
+     "inclination_deg": 55.0,
+     "raan0_deg": 0.0,
+     "arg_lat0_deg": 0.0,
+     "perturbation": "j2_secular"
+    }
+   },
+   {
+    "satellites": 36,
+    "planes": 9,
+    "walker": {
+     "pattern": "delta",
+     "satellites": 36,
+     "planes": 9,
+     "phasing": 4,
+     "altitude_km": 550.0,
+     "inclination_deg": 55.0,
+     "raan0_deg": 0.0,
+     "arg_lat0_deg": 0.0,
+     "perturbation": "j2_secular"
+    }
+   },
+   {
+    "satellites": 38,
+    "planes": null,
+    "walker": null
+   },
+   {
+    "satellites": 40,
+    "planes": 10,
+    "walker": {
+     "pattern": "delta",
+     "satellites": 40,
+     "planes": 10,
+     "phasing": 5,
+     "altitude_km": 550.0,
+     "inclination_deg": 55.0,
+     "raan0_deg": 0.0,
+     "arg_lat0_deg": 0.0,
+     "perturbation": "j2_secular"
+    }
+   },
+   {
+    "satellites": 48,
+    "planes": 12,
+    "walker": {
+     "pattern": "delta",
+     "satellites": 48,
+     "planes": 12,
+     "phasing": 5,
+     "altitude_km": 550.0,
+     "inclination_deg": 55.0,
+     "raan0_deg": 0.0,
+     "arg_lat0_deg": 0.0,
+     "perturbation": "j2_secular"
+    }
+   }
+  ],
+  "timing": {
+   "elevation_mask_deg": 10.0,
+   "latitudes_deg": [
+    0.0,
+    5.0,
+    10.0,
+    15.0,
+    20.0,
+    25.0,
+    30.0,
+    35.0,
+    40.0,
+    45.0,
+    50.0,
+    55.0,
+    60.0
+   ],
+   "longitude_deg": 0.0,
+   "horizon_h": 96.0,
+   "sample_step_s": 15.0,
+   "access_step_s": 30.0,
+   "wait_quantile": 0.95,
+   "wait_limit_min": 15.0,
+   "comparison": "at_most"
+  },
+  "cost": {
+   "build_per_satellite_eur": 1000000,
+   "launch_per_plane_eur": 4000000,
+   "plane_packages": [
+    {
+     "planes": 12,
+     "price_eur": 31000000
+    }
+   ]
+  },
+  "package_price_sweep": {
+   "planes": 12,
+   "prices_eur": [
+    31000000,
+    32000000,
+    33000000
+   ]
+  }
+ }
+}

@@ -1,0 +1,23 @@
+[workspace]
+resolver = "2"
+members = ["crates/mobility-core", "crates/mobility-py"]
+
+[workspace.package]
+version = "0.2.1"
+edition = "2021"
+rust-version = "1.92"
+publish = false
+description = "Hybrid chemical/electric GTO to GEO transfer and handover contract model"
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+missing_docs = "warn"
+
+[workspace.lints.clippy]
+dbg_macro = "deny"
+todo = "deny"
+unwrap_used = "deny"
+float_cmp = "warn"
+
+[profile.release]
+codegen-units = 4

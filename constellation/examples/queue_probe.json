@@ -1,0 +1,48 @@
+{
+ "schema": "vecteur.constellation.scenario/1",
+ "kind": "queue_probe",
+ "label": "Spec probe: four messages at 0/15/30/45 min, third slot delayed to 45",
+ "inputs": {
+  "messages": [
+   {
+    "id": "m1",
+    "ready_min": 0.0
+   },
+   {
+    "id": "m2",
+    "ready_min": 15.0
+   },
+   {
+    "id": "m3",
+    "ready_min": 30.0
+   },
+   {
+    "id": "m4",
+    "ready_min": 45.0
+   }
+  ],
+  "initial_backlog": [],
+  "buffer_capacity": 2,
+  "overflow": "drop_newest",
+  "slots_min": [
+   0.0,
+   15.0,
+   45.0,
+   45.0
+  ],
+  "slot_capacity": 1,
+  "transit_min": 0.0,
+  "expiry_min": null,
+  "window_min": [
+   0.0,
+   45.0
+  ],
+  "promise": {
+   "max_gap_min": 15.0,
+   "comparison": "at_most",
+   "edge_policy": "include_edges",
+   "freshness_limit_min": null
+  },
+  "enumerate": true
+ }
+}

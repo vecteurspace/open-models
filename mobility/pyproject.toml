@@ -1,0 +1,27 @@
+[build-system]
+requires = ["maturin==1.14.1"]
+build-backend = "maturin"
+
+[project]
+name = "vecteur-mobility"
+description = "Hybrid chemical/electric GTO to GEO transfer with ordered customer handovers, reserve and contract balance"
+readme = "README.md"
+requires-python = ">=3.9"
+dynamic = ["version"]
+dependencies = []
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Rust",
+    "Topic :: Scientific/Engineering :: Physics",
+    "Private :: Do Not Upload",
+]
+
+[tool.maturin]
+manifest-path = "crates/mobility-py/Cargo.toml"
+python-source = "python"
+module-name = "vecteur_mobility._engine"
+locked = true
+
+[tool.maturin.sbom]
+# The default inventory holds the absolute build directory: no private path in the wheel.
+rust = false

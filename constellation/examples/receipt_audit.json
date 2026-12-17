@@ -1,0 +1,49 @@
+{
+ "schema": "vecteur.constellation.scenario/1",
+ "kind": "receipt_audit",
+ "label": "Spec trace toggle: one vessel, receipts at 0, 15 and 45 min with complete logging",
+ "inputs": {
+  "receiver_clock": "server receive time, UTC, synthetic",
+  "message_identity": "vessel id + sequence number",
+  "source_locator": "synthetic illustrative trace (no real log)",
+  "logging_complete": true,
+  "window_min": [
+   0.0,
+   45.0
+  ],
+  "required_vessels": [
+   "V1"
+  ],
+  "required_modes": [
+   "nominal"
+  ],
+  "promise": {
+   "max_gap_min": 15.0,
+   "comparison": "at_most",
+   "edge_policy": "include_edges",
+   "freshness_limit_min": null
+  },
+  "records": [
+   {
+    "vessel": "V1",
+    "mode": "nominal",
+    "message_id": "V1-0",
+    "receipt_min": 0.0
+   },
+   {
+    "vessel": "V1",
+    "mode": "nominal",
+    "message_id": "V1-1",
+    "receipt_min": 15.0
+   },
+   {
+    "vessel": "V1",
+    "mode": "nominal",
+    "message_id": "V1-2",
+    "receipt_min": 45.0
+   }
+  ],
+  "maxima": null,
+  "report": "all_pairs"
+ }
+}

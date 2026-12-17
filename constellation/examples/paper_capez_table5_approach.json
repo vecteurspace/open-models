@@ -1,0 +1,436 @@
+{
+ "schema": "vecteur.constellation.scenario/1",
+ "kind": "coverage_screen",
+ "label": "Approach to Capez et al. Table V (Australia, 4 satellites in 4 planes at 30 deg); assumed 700 km and 5 deg mask",
+ "inputs": {
+  "constellations": [
+   {
+    "name": "4/4/0",
+    "walker": {
+     "pattern": "delta",
+     "satellites": 4,
+     "planes": 4,
+     "phasing": 0,
+     "altitude_km": 700.0,
+     "inclination_deg": 30.0,
+     "raan0_deg": 0.0,
+     "arg_lat0_deg": 0.0,
+     "perturbation": "j2_secular"
+    }
+   },
+   {
+    "name": "4/4/1",
+    "walker": {
+     "pattern": "delta",
+     "satellites": 4,
+     "planes": 4,
+     "phasing": 1,
+     "altitude_km": 700.0,
+     "inclination_deg": 30.0,
+     "raan0_deg": 0.0,
+     "arg_lat0_deg": 0.0,
+     "perturbation": "j2_secular"
+    }
+   },
+   {
+    "name": "4/4/2",
+    "walker": {
+     "pattern": "delta",
+     "satellites": 4,
+     "planes": 4,
+     "phasing": 2,
+     "altitude_km": 700.0,
+     "inclination_deg": 30.0,
+     "raan0_deg": 0.0,
+     "arg_lat0_deg": 0.0,
+     "perturbation": "j2_secular"
+    }
+   },
+   {
+    "name": "4/4/3",
+    "walker": {
+     "pattern": "delta",
+     "satellites": 4,
+     "planes": 4,
+     "phasing": 3,
+     "altitude_km": 700.0,
+     "inclination_deg": 30.0,
+     "raan0_deg": 0.0,
+     "arg_lat0_deg": 0.0,
+     "perturbation": "j2_secular"
+    }
+   }
+  ],
+  "elevation_mask_deg": 5.0,
+  "sites": [
+   {
+    "id": "AU-00",
+    "lat_deg": -12.0,
+    "lon_deg": 114.0
+   },
+   {
+    "id": "AU-01",
+    "lat_deg": -12.0,
+    "lon_deg": 119.0
+   },
+   {
+    "id": "AU-02",
+    "lat_deg": -12.0,
+    "lon_deg": 124.0
+   },
+   {
+    "id": "AU-03",
+    "lat_deg": -12.0,
+    "lon_deg": 129.0
+   },
+   {
+    "id": "AU-04",
+    "lat_deg": -12.0,
+    "lon_deg": 134.0
+   },
+   {
+    "id": "AU-05",
+    "lat_deg": -12.0,
+    "lon_deg": 139.0
+   },
+   {
+    "id": "AU-06",
+    "lat_deg": -12.0,
+    "lon_deg": 144.0
+   },
+   {
+    "id": "AU-07",
+    "lat_deg": -12.0,
+    "lon_deg": 149.0
+   },
+   {
+    "id": "AU-08",
+    "lat_deg": -12.0,
+    "lon_deg": 154.0
+   },
+   {
+    "id": "AU-10",
+    "lat_deg": -16.0,
+    "lon_deg": 114.0
+   },
+   {
+    "id": "AU-11",
+    "lat_deg": -16.0,
+    "lon_deg": 119.0
+   },
+   {
+    "id": "AU-12",
+    "lat_deg": -16.0,
+    "lon_deg": 124.0
+   },
+   {
+    "id": "AU-13",
+    "lat_deg": -16.0,
+    "lon_deg": 129.0
+   },
+   {
+    "id": "AU-14",
+    "lat_deg": -16.0,
+    "lon_deg": 134.0
+   },
+   {
+    "id": "AU-15",
+    "lat_deg": -16.0,
+    "lon_deg": 139.0
+   },
+   {
+    "id": "AU-16",
+    "lat_deg": -16.0,
+    "lon_deg": 144.0
+   },
+   {
+    "id": "AU-17",
+    "lat_deg": -16.0,
+    "lon_deg": 149.0
+   },
+   {
+    "id": "AU-18",
+    "lat_deg": -16.0,
+    "lon_deg": 154.0
+   },
+   {
+    "id": "AU-20",
+    "lat_deg": -20.0,
+    "lon_deg": 114.0
+   },
+   {
+    "id": "AU-21",
+    "lat_deg": -20.0,
+    "lon_deg": 119.0
+   },
+   {
+    "id": "AU-22",
+    "lat_deg": -20.0,
+    "lon_deg": 124.0
+   },
+   {
+    "id": "AU-23",
+    "lat_deg": -20.0,
+    "lon_deg": 129.0
+   },
+   {
+    "id": "AU-24",
+    "lat_deg": -20.0,
+    "lon_deg": 134.0
+   },
+   {
+    "id": "AU-25",
+    "lat_deg": -20.0,
+    "lon_deg": 139.0
+   },
+   {
+    "id": "AU-26",
+    "lat_deg": -20.0,
+    "lon_deg": 144.0
+   },
+   {
+    "id": "AU-27",
+    "lat_deg": -20.0,
+    "lon_deg": 149.0
+   },
+   {
+    "id": "AU-28",
+    "lat_deg": -20.0,
+    "lon_deg": 154.0
+   },
+   {
+    "id": "AU-30",
+    "lat_deg": -24.0,
+    "lon_deg": 114.0
+   },
+   {
+    "id": "AU-31",
+    "lat_deg": -24.0,
+    "lon_deg": 119.0
+   },
+   {
+    "id": "AU-32",
+    "lat_deg": -24.0,
+    "lon_deg": 124.0
+   },
+   {
+    "id": "AU-33",
+    "lat_deg": -24.0,
+    "lon_deg": 129.0
+   },
+   {
+    "id": "AU-34",
+    "lat_deg": -24.0,
+    "lon_deg": 134.0
+   },
+   {
+    "id": "AU-35",
+    "lat_deg": -24.0,
+    "lon_deg": 139.0
+   },
+   {
+    "id": "AU-36",
+    "lat_deg": -24.0,
+    "lon_deg": 144.0
+   },
+   {
+    "id": "AU-37",
+    "lat_deg": -24.0,
+    "lon_deg": 149.0
+   },
+   {
+    "id": "AU-38",
+    "lat_deg": -24.0,
+    "lon_deg": 154.0
+   },
+   {
+    "id": "AU-40",
+    "lat_deg": -28.0,
+    "lon_deg": 114.0
+   },
+   {
+    "id": "AU-41",
+    "lat_deg": -28.0,
+    "lon_deg": 119.0
+   },
+   {
+    "id": "AU-42",
+    "lat_deg": -28.0,
+    "lon_deg": 124.0
+   },
+   {
+    "id": "AU-43",
+    "lat_deg": -28.0,
+    "lon_deg": 129.0
+   },
+   {
+    "id": "AU-44",
+    "lat_deg": -28.0,
+    "lon_deg": 134.0
+   },
+   {
+    "id": "AU-45",
+    "lat_deg": -28.0,
+    "lon_deg": 139.0
+   },
+   {
+    "id": "AU-46",
+    "lat_deg": -28.0,
+    "lon_deg": 144.0
+   },
+   {
+    "id": "AU-47",
+    "lat_deg": -28.0,
+    "lon_deg": 149.0
+   },
+   {
+    "id": "AU-48",
+    "lat_deg": -28.0,
+    "lon_deg": 154.0
+   },
+   {
+    "id": "AU-50",
+    "lat_deg": -32.0,
+    "lon_deg": 114.0
+   },
+   {
+    "id": "AU-51",
+    "lat_deg": -32.0,
+    "lon_deg": 119.0
+   },
+   {
+    "id": "AU-52",
+    "lat_deg": -32.0,
+    "lon_deg": 124.0
+   },
+   {
+    "id": "AU-53",
+    "lat_deg": -32.0,
+    "lon_deg": 129.0
+   },
+   {
+    "id": "AU-54",
+    "lat_deg": -32.0,
+    "lon_deg": 134.0
+   },
+   {
+    "id": "AU-55",
+    "lat_deg": -32.0,
+    "lon_deg": 139.0
+   },
+   {
+    "id": "AU-56",
+    "lat_deg": -32.0,
+    "lon_deg": 144.0
+   },
+   {
+    "id": "AU-57",
+    "lat_deg": -32.0,
+    "lon_deg": 149.0
+   },
+   {
+    "id": "AU-58",
+    "lat_deg": -32.0,
+    "lon_deg": 154.0
+   },
+   {
+    "id": "AU-60",
+    "lat_deg": -36.0,
+    "lon_deg": 114.0
+   },
+   {
+    "id": "AU-61",
+    "lat_deg": -36.0,
+    "lon_deg": 119.0
+   },
+   {
+    "id": "AU-62",
+    "lat_deg": -36.0,
+    "lon_deg": 124.0
+   },
+   {
+    "id": "AU-63",
+    "lat_deg": -36.0,
+    "lon_deg": 129.0
+   },
+   {
+    "id": "AU-64",
+    "lat_deg": -36.0,
+    "lon_deg": 134.0
+   },
+   {
+    "id": "AU-65",
+    "lat_deg": -36.0,
+    "lon_deg": 139.0
+   },
+   {
+    "id": "AU-66",
+    "lat_deg": -36.0,
+    "lon_deg": 144.0
+   },
+   {
+    "id": "AU-67",
+    "lat_deg": -36.0,
+    "lon_deg": 149.0
+   },
+   {
+    "id": "AU-68",
+    "lat_deg": -36.0,
+    "lon_deg": 154.0
+   },
+   {
+    "id": "AU-70",
+    "lat_deg": -40.0,
+    "lon_deg": 114.0
+   },
+   {
+    "id": "AU-71",
+    "lat_deg": -40.0,
+    "lon_deg": 119.0
+   },
+   {
+    "id": "AU-72",
+    "lat_deg": -40.0,
+    "lon_deg": 124.0
+   },
+   {
+    "id": "AU-73",
+    "lat_deg": -40.0,
+    "lon_deg": 129.0
+   },
+   {
+    "id": "AU-74",
+    "lat_deg": -40.0,
+    "lon_deg": 134.0
+   },
+   {
+    "id": "AU-75",
+    "lat_deg": -40.0,
+    "lon_deg": 139.0
+   },
+   {
+    "id": "AU-76",
+    "lat_deg": -40.0,
+    "lon_deg": 144.0
+   },
+   {
+    "id": "AU-77",
+    "lat_deg": -40.0,
+    "lon_deg": 149.0
+   },
+   {
+    "id": "AU-78",
+    "lat_deg": -40.0,
+    "lon_deg": 154.0
+   }
+  ],
+  "horizon_h": 168.0,
+  "sample_step_s": 60.0,
+  "access_step_s": 30.0,
+  "wait_quantile": 0.95,
+  "wait_limit_min": 96.0,
+  "comparison": "at_most",
+  "random_check": null,
+  "list_windows": false
+ }
+}

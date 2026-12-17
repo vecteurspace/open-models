@@ -1,0 +1,929 @@
+{
+ "schema": "vecteur.constellation.scenario/1",
+ "kind": "fleet_service",
+ "label": "Synthetic 48-vessel fleet, 15-minute update promise, six architectures",
+ "inputs": {
+  "question": "Which candidate fleet gives every simulated vessel an update at the server at least every 15 minutes, in nominal and degraded service, and why not?",
+  "horizon_h": 26.0,
+  "slot_s": 5,
+  "access_step_s": 30.0,
+  "measurement_window_h": [
+   2.0,
+   26.0
+  ],
+  "seeds": [
+   1,
+   2
+  ],
+  "promise": {
+   "max_gap_min": 15.0,
+   "comparison": "at_most",
+   "edge_policy": "include_edges",
+   "freshness_limit_min": null
+  },
+  "alternatives": [
+   {
+    "name": "36 S&F, 6 gateways",
+    "walker": {
+     "pattern": "delta",
+     "satellites": 36,
+     "planes": 9,
+     "phasing": 4,
+     "altitude_km": 550.0,
+     "inclination_deg": 55.0,
+     "raan0_deg": 0.0,
+     "arg_lat0_deg": 0.0,
+     "perturbation": "j2_secular"
+    },
+    "payload": {
+     "mode": "store_and_forward",
+     "buffer_msgs": 20000,
+     "overflow": "drop_oldest"
+    },
+    "gateways": [
+     "Svalbard",
+     "Azores",
+     "Hawaii",
+     "Cape Town",
+     "Singapore",
+     "Perth"
+    ],
+    "cost": {
+     "build_per_satellite_eur": 1000000,
+     "launch_per_plane_eur": 4000000,
+     "plane_packages": [
+      {
+       "planes": 12,
+       "price_eur": 31000000
+      }
+     ]
+    }
+   },
+   {
+    "name": "40 S&F, 6 gateways",
+    "walker": {
+     "pattern": "delta",
+     "satellites": 40,
+     "planes": 10,
+     "phasing": 5,
+     "altitude_km": 550.0,
+     "inclination_deg": 55.0,
+     "raan0_deg": 0.0,
+     "arg_lat0_deg": 0.0,
+     "perturbation": "j2_secular"
+    },
+    "payload": {
+     "mode": "store_and_forward",
+     "buffer_msgs": 20000,
+     "overflow": "drop_oldest"
+    },
+    "gateways": [
+     "Svalbard",
+     "Azores",
+     "Hawaii",
+     "Cape Town",
+     "Singapore",
+     "Perth"
+    ],
+    "cost": {
+     "build_per_satellite_eur": 1000000,
+     "launch_per_plane_eur": 4000000,
+     "plane_packages": [
+      {
+       "planes": 12,
+       "price_eur": 31000000
+      }
+     ]
+    }
+   },
+   {
+    "name": "48 S&F, 6 gateways",
+    "walker": {
+     "pattern": "delta",
+     "satellites": 48,
+     "planes": 12,
+     "phasing": 5,
+     "altitude_km": 550.0,
+     "inclination_deg": 55.0,
+     "raan0_deg": 0.0,
+     "arg_lat0_deg": 0.0,
+     "perturbation": "j2_secular"
+    },
+    "payload": {
+     "mode": "store_and_forward",
+     "buffer_msgs": 20000,
+     "overflow": "drop_oldest"
+    },
+    "gateways": [
+     "Svalbard",
+     "Azores",
+     "Hawaii",
+     "Cape Town",
+     "Singapore",
+     "Perth"
+    ],
+    "cost": {
+     "build_per_satellite_eur": 1000000,
+     "launch_per_plane_eur": 4000000,
+     "plane_packages": [
+      {
+       "planes": 12,
+       "price_eur": 31000000
+      }
+     ]
+    }
+   },
+   {
+    "name": "40 S&F, 16 gateways",
+    "walker": {
+     "pattern": "delta",
+     "satellites": 40,
+     "planes": 10,
+     "phasing": 5,
+     "altitude_km": 550.0,
+     "inclination_deg": 55.0,
+     "raan0_deg": 0.0,
+     "arg_lat0_deg": 0.0,
+     "perturbation": "j2_secular"
+    },
+    "payload": {
+     "mode": "store_and_forward",
+     "buffer_msgs": 20000,
+     "overflow": "drop_oldest"
+    },
+    "gateways": [
+     "Svalbard",
+     "Azores",
+     "Hawaii",
+     "Cape Town",
+     "Singapore",
+     "Perth",
+     "Iceland",
+     "Newfoundland",
+     "Panama",
+     "Punta Arenas",
+     "Dakar",
+     "Mauritius",
+     "Muscat",
+     "Tokyo",
+     "Auckland",
+     "Kodiak"
+    ],
+    "cost": {
+     "build_per_satellite_eur": 1000000,
+     "launch_per_plane_eur": 4000000,
+     "plane_packages": [
+      {
+       "planes": 12,
+       "price_eur": 31000000
+      }
+     ]
+    }
+   },
+   {
+    "name": "48 S&F, 16 gateways",
+    "walker": {
+     "pattern": "delta",
+     "satellites": 48,
+     "planes": 12,
+     "phasing": 5,
+     "altitude_km": 550.0,
+     "inclination_deg": 55.0,
+     "raan0_deg": 0.0,
+     "arg_lat0_deg": 0.0,
+     "perturbation": "j2_secular"
+    },
+    "payload": {
+     "mode": "store_and_forward",
+     "buffer_msgs": 20000,
+     "overflow": "drop_oldest"
+    },
+    "gateways": [
+     "Svalbard",
+     "Azores",
+     "Hawaii",
+     "Cape Town",
+     "Singapore",
+     "Perth",
+     "Iceland",
+     "Newfoundland",
+     "Panama",
+     "Punta Arenas",
+     "Dakar",
+     "Mauritius",
+     "Muscat",
+     "Tokyo",
+     "Auckland",
+     "Kodiak"
+    ],
+    "cost": {
+     "build_per_satellite_eur": 1000000,
+     "launch_per_plane_eur": 4000000,
+     "plane_packages": [
+      {
+       "planes": 12,
+       "price_eur": 31000000
+      }
+     ]
+    }
+   },
+   {
+    "name": "40 bent pipe, 16 gateways",
+    "walker": {
+     "pattern": "delta",
+     "satellites": 40,
+     "planes": 10,
+     "phasing": 5,
+     "altitude_km": 550.0,
+     "inclination_deg": 55.0,
+     "raan0_deg": 0.0,
+     "arg_lat0_deg": 0.0,
+     "perturbation": "j2_secular"
+    },
+    "payload": {
+     "mode": "bent_pipe"
+    },
+    "gateways": [
+     "Svalbard",
+     "Azores",
+     "Hawaii",
+     "Cape Town",
+     "Singapore",
+     "Perth",
+     "Iceland",
+     "Newfoundland",
+     "Panama",
+     "Punta Arenas",
+     "Dakar",
+     "Mauritius",
+     "Muscat",
+     "Tokyo",
+     "Auckland",
+     "Kodiak"
+    ],
+    "cost": {
+     "build_per_satellite_eur": 1000000,
+     "launch_per_plane_eur": 4000000,
+     "plane_packages": [
+      {
+       "planes": 12,
+       "price_eur": 31000000
+      }
+     ]
+    }
+   }
+  ],
+  "vessels": [
+   {
+    "id": "NATL-1",
+    "lat_deg": 45.0,
+    "lon_deg": -31.0,
+    "motion": {
+     "kind": "stationary"
+    },
+    "report_phase_s": 0.0
+   },
+   {
+    "id": "NATL-2",
+    "lat_deg": 47.975,
+    "lon_deg": -37.665,
+    "motion": {
+     "kind": "great_circle",
+     "course_deg": 108.0,
+     "speed_kn": 14.0
+    },
+    "report_phase_s": 155.0
+   },
+   {
+    "id": "NATL-3",
+    "lat_deg": 44.233,
+    "lon_deg": -35.449,
+    "motion": {
+     "kind": "stationary"
+    },
+    "report_phase_s": 310.0
+   },
+   {
+    "id": "NATL-4",
+    "lat_deg": 42.223,
+    "lon_deg": -31.737,
+    "motion": {
+     "kind": "great_circle",
+     "course_deg": 250.0,
+     "speed_kn": 18.0
+    },
+    "report_phase_s": 465.0
+   },
+   {
+    "id": "NSEA-1",
+    "lat_deg": 60.524,
+    "lon_deg": 5.161,
+    "motion": {
+     "kind": "stationary"
+    },
+    "report_phase_s": 485.0
+   },
+   {
+    "id": "NSEA-2",
+    "lat_deg": 59.282,
+    "lon_deg": -0.95,
+    "motion": {
+     "kind": "great_circle",
+     "course_deg": 145.0,
+     "speed_kn": 14.0
+    },
+    "report_phase_s": 640.0
+   },
+   {
+    "id": "NSEA-3",
+    "lat_deg": 55.145,
+    "lon_deg": 6.102,
+    "motion": {
+     "kind": "stationary"
+    },
+    "report_phase_s": 795.0
+   },
+   {
+    "id": "NSEA-4",
+    "lat_deg": 57.454,
+    "lon_deg": 2.816,
+    "motion": {
+     "kind": "great_circle",
+     "course_deg": 287.0,
+     "speed_kn": 18.0
+    },
+    "report_phase_s": 50.0
+   },
+   {
+    "id": "MED-1",
+    "lat_deg": 38.728,
+    "lon_deg": 16.335,
+    "motion": {
+     "kind": "stationary"
+    },
+    "report_phase_s": 70.0
+   },
+   {
+    "id": "MED-2",
+    "lat_deg": 34.41,
+    "lon_deg": 16.397,
+    "motion": {
+     "kind": "great_circle",
+     "course_deg": 182.0,
+     "speed_kn": 14.0
+    },
+    "report_phase_s": 225.0
+   },
+   {
+    "id": "MED-3",
+    "lat_deg": 33.682,
+    "lon_deg": 21.801,
+    "motion": {
+     "kind": "stationary"
+    },
+    "report_phase_s": 380.0
+   },
+   {
+    "id": "MED-4",
+    "lat_deg": 38.187,
+    "lon_deg": 14.538,
+    "motion": {
+     "kind": "great_circle",
+     "course_deg": 324.0,
+     "speed_kn": 18.0
+    },
+    "report_phase_s": 535.0
+   },
+   {
+    "id": "GUIN-1",
+    "lat_deg": 2.423,
+    "lon_deg": -1.96,
+    "motion": {
+     "kind": "stationary"
+    },
+    "report_phase_s": 555.0
+   },
+   {
+    "id": "GUIN-2",
+    "lat_deg": -1.0,
+    "lon_deg": 4.217,
+    "motion": {
+     "kind": "great_circle",
+     "course_deg": 219.0,
+     "speed_kn": 14.0
+    },
+    "report_phase_s": 710.0
+   },
+   {
+    "id": "GUIN-3",
+    "lat_deg": 2.35,
+    "lon_deg": 3.005,
+    "motion": {
+     "kind": "stationary"
+    },
+    "report_phase_s": 865.0
+   },
+   {
+    "id": "GUIN-4",
+    "lat_deg": 4.91,
+    "lon_deg": -1.557,
+    "motion": {
+     "kind": "great_circle",
+     "course_deg": 1.0,
+     "speed_kn": 18.0
+    },
+    "report_phase_s": 120.0
+   },
+   {
+    "id": "SATL-1",
+    "lat_deg": -32.27,
+    "lon_deg": -22.615,
+    "motion": {
+     "kind": "stationary"
+    },
+    "report_phase_s": 140.0
+   },
+   {
+    "id": "SATL-2",
+    "lat_deg": -31.652,
+    "lon_deg": -16.001,
+    "motion": {
+     "kind": "great_circle",
+     "course_deg": 256.0,
+     "speed_kn": 14.0
+    },
+    "report_phase_s": 295.0
+   },
+   {
+    "id": "SATL-3",
+    "lat_deg": -27.304,
+    "lon_deg": -22.715,
+    "motion": {
+     "kind": "stationary"
+    },
+    "report_phase_s": 450.0
+   },
+   {
+    "id": "SATL-4",
+    "lat_deg": -29.043,
+    "lon_deg": -20.382,
+    "motion": {
+     "kind": "great_circle",
+     "course_deg": 38.0,
+     "speed_kn": 18.0
+    },
+    "report_phase_s": 605.0
+   },
+   {
+    "id": "IND-1",
+    "lat_deg": -17.877,
+    "lon_deg": 76.135,
+    "motion": {
+     "kind": "stationary"
+    },
+    "report_phase_s": 625.0
+   },
+   {
+    "id": "IND-2",
+    "lat_deg": -13.785,
+    "lon_deg": 77.104,
+    "motion": {
+     "kind": "great_circle",
+     "course_deg": 293.0,
+     "speed_kn": 14.0
+    },
+    "report_phase_s": 780.0
+   },
+   {
+    "id": "IND-3",
+    "lat_deg": -12.436,
+    "lon_deg": 71.061,
+    "motion": {
+     "kind": "stationary"
+    },
+    "report_phase_s": 35.0
+   },
+   {
+    "id": "IND-4",
+    "lat_deg": -16.875,
+    "lon_deg": 78.144,
+    "motion": {
+     "kind": "great_circle",
+     "course_deg": 75.0,
+     "speed_kn": 18.0
+    },
+    "report_phase_s": 190.0
+   },
+   {
+    "id": "ARAB-1",
+    "lat_deg": 14.162,
+    "lon_deg": 66.841,
+    "motion": {
+     "kind": "stationary"
+    },
+    "report_phase_s": 210.0
+   },
+   {
+    "id": "ARAB-2",
+    "lat_deg": 17.965,
+    "lon_deg": 61.274,
+    "motion": {
+     "kind": "great_circle",
+     "course_deg": 330.0,
+     "speed_kn": 14.0
+    },
+    "report_phase_s": 365.0
+   },
+   {
+    "id": "ARAB-3",
+    "lat_deg": 15.074,
+    "lon_deg": 61.459,
+    "motion": {
+     "kind": "stationary"
+    },
+    "report_phase_s": 520.0
+   },
+   {
+    "id": "ARAB-4",
+    "lat_deg": 12.016,
+    "lon_deg": 66.779,
+    "motion": {
+     "kind": "great_circle",
+     "course_deg": 112.0,
+     "speed_kn": 18.0
+    },
+    "report_phase_s": 675.0
+   },
+   {
+    "id": "SCS-1",
+    "lat_deg": 13.971,
+    "lon_deg": 116.016,
+    "motion": {
+     "kind": "stationary"
+    },
+    "report_phase_s": 695.0
+   },
+   {
+    "id": "SCS-2",
+    "lat_deg": 13.989,
+    "lon_deg": 109.031,
+    "motion": {
+     "kind": "great_circle",
+     "course_deg": 7.0,
+     "speed_kn": 14.0
+    },
+    "report_phase_s": 850.0
+   },
+   {
+    "id": "SCS-3",
+    "lat_deg": 9.517,
+    "lon_deg": 115.273,
+    "motion": {
+     "kind": "stationary"
+    },
+    "report_phase_s": 105.0
+   },
+   {
+    "id": "SCS-4",
+    "lat_deg": 10.651,
+    "lon_deg": 113.94,
+    "motion": {
+     "kind": "great_circle",
+     "course_deg": 149.0,
+     "speed_kn": 18.0
+    },
+    "report_phase_s": 260.0
+   },
+   {
+    "id": "NPAC-1",
+    "lat_deg": 37.968,
+    "lon_deg": -160.582,
+    "motion": {
+     "kind": "stationary"
+    },
+    "report_phase_s": 280.0
+   },
+   {
+    "id": "NPAC-2",
+    "lat_deg": 34.185,
+    "lon_deg": -162.563,
+    "motion": {
+     "kind": "great_circle",
+     "course_deg": 44.0,
+     "speed_kn": 14.0
+    },
+    "report_phase_s": 435.0
+   },
+   {
+    "id": "NPAC-3",
+    "lat_deg": 32.242,
+    "lon_deg": -156.002,
+    "motion": {
+     "kind": "stationary"
+    },
+    "report_phase_s": 590.0
+   },
+   {
+    "id": "NPAC-4",
+    "lat_deg": 36.526,
+    "lon_deg": -162.764,
+    "motion": {
+     "kind": "great_circle",
+     "course_deg": 186.0,
+     "speed_kn": 18.0
+    },
+    "report_phase_s": 745.0
+   },
+   {
+    "id": "SPAC-1",
+    "lat_deg": -23.764,
+    "lon_deg": -123.645,
+    "motion": {
+     "kind": "stationary"
+    },
+    "report_phase_s": 765.0
+   },
+   {
+    "id": "SPAC-2",
+    "lat_deg": -27.87,
+    "lon_deg": -118.801,
+    "motion": {
+     "kind": "great_circle",
+     "course_deg": 81.0,
+     "speed_kn": 14.0
+    },
+    "report_phase_s": 20.0
+   },
+   {
+    "id": "SPAC-3",
+    "lat_deg": -25.497,
+    "lon_deg": -117.953,
+    "motion": {
+     "kind": "stationary"
+    },
+    "report_phase_s": 175.0
+   },
+   {
+    "id": "SPAC-4",
+    "lat_deg": -22.002,
+    "lon_deg": -123.926,
+    "motion": {
+     "kind": "great_circle",
+     "course_deg": 223.0,
+     "speed_kn": 18.0
+    },
+    "report_phase_s": 330.0
+   },
+   {
+    "id": "TAS-1",
+    "lat_deg": -41.632,
+    "lon_deg": 156.644,
+    "motion": {
+     "kind": "stationary"
+    },
+    "report_phase_s": 350.0
+   },
+   {
+    "id": "TAS-2",
+    "lat_deg": -42.286,
+    "lon_deg": 163.859,
+    "motion": {
+     "kind": "great_circle",
+     "course_deg": 118.0,
+     "speed_kn": 14.0
+    },
+    "report_phase_s": 505.0
+   },
+   {
+    "id": "TAS-3",
+    "lat_deg": -37.779,
+    "lon_deg": 158.214,
+    "motion": {
+     "kind": "stationary"
+    },
+    "report_phase_s": 660.0
+   },
+   {
+    "id": "TAS-4",
+    "lat_deg": -38.286,
+    "lon_deg": 158.521,
+    "motion": {
+     "kind": "great_circle",
+     "course_deg": 260.0,
+     "speed_kn": 18.0
+    },
+    "report_phase_s": 815.0
+   },
+   {
+    "id": "SOUTH-1",
+    "lat_deg": -55.0,
+    "lon_deg": 40.018,
+    "motion": {
+     "kind": "stationary"
+    },
+    "report_phase_s": 835.0
+   },
+   {
+    "id": "SOUTH-2",
+    "lat_deg": -51.6,
+    "lon_deg": 42.971,
+    "motion": {
+     "kind": "great_circle",
+     "course_deg": 155.0,
+     "speed_kn": 14.0
+    },
+    "report_phase_s": 90.0
+   },
+   {
+    "id": "SOUTH-3",
+    "lat_deg": -49.103,
+    "lon_deg": 36.023,
+    "motion": {
+     "kind": "stationary"
+    },
+    "report_phase_s": 245.0
+   },
+   {
+    "id": "SOUTH-4",
+    "lat_deg": -53.146,
+    "lon_deg": 42.328,
+    "motion": {
+     "kind": "great_circle",
+     "course_deg": 297.0,
+     "speed_kn": 18.0
+    },
+    "report_phase_s": 400.0
+   }
+  ],
+  "terminal": {
+   "elevation_mask_deg": 10.0,
+   "report_interval_s": 900.0,
+   "buffer_msgs": 32,
+   "overflow": "drop_oldest",
+   "tx_per_slot": 1,
+   "initial_backlog_msgs": 0
+  },
+  "gateways": [
+   {
+    "id": "Svalbard",
+    "lat_deg": 78.2,
+    "lon_deg": 15.4,
+    "elevation_mask_deg": 5.0,
+    "antennas": 2
+   },
+   {
+    "id": "Azores",
+    "lat_deg": 37.7,
+    "lon_deg": -25.7,
+    "elevation_mask_deg": 5.0,
+    "antennas": 2
+   },
+   {
+    "id": "Hawaii",
+    "lat_deg": 19.8,
+    "lon_deg": -155.5,
+    "elevation_mask_deg": 5.0,
+    "antennas": 2
+   },
+   {
+    "id": "Cape Town",
+    "lat_deg": -33.9,
+    "lon_deg": 18.4,
+    "elevation_mask_deg": 5.0,
+    "antennas": 2
+   },
+   {
+    "id": "Singapore",
+    "lat_deg": 1.4,
+    "lon_deg": 103.8,
+    "elevation_mask_deg": 5.0,
+    "antennas": 2
+   },
+   {
+    "id": "Perth",
+    "lat_deg": -31.9,
+    "lon_deg": 115.9,
+    "elevation_mask_deg": 5.0,
+    "antennas": 2
+   },
+   {
+    "id": "Iceland",
+    "lat_deg": 64.1,
+    "lon_deg": -21.9,
+    "elevation_mask_deg": 5.0,
+    "antennas": 2
+   },
+   {
+    "id": "Newfoundland",
+    "lat_deg": 47.6,
+    "lon_deg": -52.7,
+    "elevation_mask_deg": 5.0,
+    "antennas": 2
+   },
+   {
+    "id": "Panama",
+    "lat_deg": 9.0,
+    "lon_deg": -79.5,
+    "elevation_mask_deg": 5.0,
+    "antennas": 2
+   },
+   {
+    "id": "Punta Arenas",
+    "lat_deg": -53.2,
+    "lon_deg": -70.9,
+    "elevation_mask_deg": 5.0,
+    "antennas": 2
+   },
+   {
+    "id": "Dakar",
+    "lat_deg": 14.7,
+    "lon_deg": -17.5,
+    "elevation_mask_deg": 5.0,
+    "antennas": 2
+   },
+   {
+    "id": "Mauritius",
+    "lat_deg": -20.2,
+    "lon_deg": 57.5,
+    "elevation_mask_deg": 5.0,
+    "antennas": 2
+   },
+   {
+    "id": "Muscat",
+    "lat_deg": 23.6,
+    "lon_deg": 58.4,
+    "elevation_mask_deg": 5.0,
+    "antennas": 2
+   },
+   {
+    "id": "Tokyo",
+    "lat_deg": 35.7,
+    "lon_deg": 139.7,
+    "elevation_mask_deg": 5.0,
+    "antennas": 2
+   },
+   {
+    "id": "Auckland",
+    "lat_deg": -36.8,
+    "lon_deg": 174.8,
+    "elevation_mask_deg": 5.0,
+    "antennas": 2
+   },
+   {
+    "id": "Kodiak",
+    "lat_deg": 57.8,
+    "lon_deg": -152.4,
+    "elevation_mask_deg": 5.0,
+    "antennas": 2
+   }
+  ],
+  "uplink": {
+   "rating_msgs_per_sat_per_day": 125000.0,
+   "rating_basis": "gross",
+   "cohort_share": 0.6,
+   "loss_probability": 0.12,
+   "ack_loss_probability": 0.02,
+   "max_attempts": 4,
+   "retry_backoff_s": 30.0
+  },
+  "downlink": {
+   "rate_msgs_per_s": 50.0,
+   "loss_probability": 0.01,
+   "ack_loss_probability": 0.0,
+   "max_attempts": 5,
+   "retry_backoff_s": 5.0
+  },
+  "ground_latency_s": 2.0,
+  "modes": [
+   {
+    "name": "nominal",
+    "failed_satellites": [],
+    "unavailable_gateways": []
+   },
+   {
+    "name": "degraded",
+    "failed_satellites": [
+     "p1s1"
+    ],
+    "unavailable_gateways": [
+     "Singapore"
+    ]
+   }
+  ],
+  "outputs": {
+   "per_vessel": true,
+   "per_satellite": false,
+   "ground_track": {
+    "start_min": 120.0,
+    "end_min": 220.0,
+    "step_s": 60.0
+   },
+   "timeline_vessels": [
+    "NATL-1",
+    "IND-2",
+    "SOUTH-1"
+   ],
+   "queue_trace_vessel": "NATL-1"
+  }
+ }
+}
