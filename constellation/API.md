@@ -441,7 +441,11 @@ case["kind"] = "bent_pipe_access"
 case["inputs"].update(gateways=[dict(id="Port", lat_deg=54, lon_deg=8)],
                       degraded_max_gap_s=36_000)
 case["inputs"]["failures"].append({"gateway": "Port"})
-no_relay = vc.simulate(case)["modes"][-1]
+modes = vc.simulate(case)["modes"]
+no_relay = modes[-1]
+north = next(site for site in modes[0]["sites"] if site["id"] == "North")
+start_s, end_s = north["interval_s"]
+print(start_s, end_s, north["max_gap_s"])
 ```
 
 All inputs below are required. The orbit records are synthetic in the bundled example.
@@ -464,6 +468,12 @@ rotate TEME by GMST with UT1 equal to UTC, and use fixed spherical stations at r
 The numerical search assumes a minimum slant range of 300 km, relative speed at most
 10 km/s and acceleration at most 0.02 km/s². Parity on these examples is conditional
 on those bounds. Orbit uncertainty and real-world availability are unquantified.
+
+For one terminal, find its `id` in the mode’s `sites` array. The row gives
+`max_gap_s` in seconds and `interval_s` as the start and end in seconds from
+opening. Both are present even with `list_windows` set to false. The mode’s own
+`max_gap_s` is the maximum across terminals. On a tie, `limiting_site` names
+the first tied terminal in input order.
 
 Each mode gives its worst `max_gap_s`, `interval_s` from opening, `limiting_site`,
 `limit_s`, `margin_s`, `verdict`, `unresolved` and `reason`. Overlaps count once.
