@@ -259,6 +259,7 @@ struct Sim<'a> {
     seed: u64,
     trace_vessel: Option<usize>,
     out: RunOutput,
+    next_report_ms: Vec<i64>,
     terminals: Vec<VecDeque<Queued>>,
     stores: Vec<VecDeque<Queued>>,
     vessel_view: Vec<Visibility>,
@@ -282,6 +283,7 @@ pub fn simulate(cfg: &NetworkConfig, geo: RunGeometry<'_>, seed: u64, trace_vess
             duplicate_receipts: 0,
             trace: Vec::new(),
         },
+        next_report_ms: cfg.report_phase_ms.clone(),
         terminals: vec![VecDeque::new(); vessels],
         stores: vec![VecDeque::new(); geo.satellites],
         vessel_view: vec![Visibility::default(); vessels],
@@ -337,10 +339,10 @@ impl Sim<'_> {
     fn arrivals(&mut self, t: i64) {
         let cfg = self.cfg;
         for vessel in 0..self.terminals.len() {
-            let phase = cfg.report_phase_ms[vessel];
-            if t < phase || (t - phase) % cfg.report_interval_ms != 0 {
+            if t != self.next_report_ms[vessel] {
                 continue;
             }
+            self.next_report_ms[vessel] += cfg.report_interval_ms;
             let message = self.new_message(vessel, t, false);
             if self.terminals[vessel].len() >= cfg.terminal_buffer {
                 match cfg.terminal_overflow {
@@ -414,10 +416,15 @@ impl Sim<'_> {
     /// Satellites with a gateway antenna this slot, with the gateway. Store-and-forward
     /// serves the oldest head-of-line store first; bent pipe ranks by satellite index. Each
     /// satellite takes the free antenna whose pass lasts longest (lowest gateway index on ties).
+    /// Empty when store-and-forward has no satellite to serve.
     fn assign_gateways(&mut self, t: i64, needs_traffic: bool) -> Vec<Option<usize>> {
         let mut pairs: Vec<(usize, usize, f64)> = Vec::new();
         for (g, view) in self.gateway_view.iter().enumerate() {
-            pairs.extend(view.active.iter().map(|&(sat, end)| (sat, g, end)));
+            let served = view.active.iter().filter(|p| !needs_traffic || !self.stores[p.0].is_empty());
+            pairs.extend(served.map(|&(sat, end)| (sat, g, end)));
+        }
+        if needs_traffic && pairs.is_empty() {
+            return Vec::new();
         }
         pairs.sort_unstable_by(|a, b| a.0.cmp(&b.0).then(b.2.total_cmp(&a.2)).then(a.1.cmp(&b.1)));
         let mut order: Vec<(i64, usize)> = Vec::new();
@@ -452,6 +459,19 @@ impl Sim<'_> {
 
     fn uplink(&mut self, t: i64, t_end: i64, mid_s: f64, bent_pipe: Option<&[Option<usize>]>) {
         let cfg = self.cfg;
+        let mut order: Vec<(i64, usize)> = Vec::new();
+        for (vessel, queue) in self.terminals.iter().enumerate() {
+            if let Some(q) = queue.iter().find(|q| q.next_try_ms <= t) {
+                self.vessel_view[vessel].advance(&self.geo.vessel_contacts[vessel], mid_s);
+                if !self.vessel_view[vessel].active.is_empty() {
+                    order.push((self.out.messages[q.message].generated_ms, vessel));
+                }
+            }
+        }
+        if order.is_empty() {
+            return;
+        }
+        order.sort_unstable();
         let (up, down) = (cfg.uplink.capacity_in(t, t_end), cfg.downlink.capacity_in(t, t_end));
         let mut tokens: Vec<u64> = (0..self.geo.satellites)
             .map(|sat| match bent_pipe {
@@ -461,15 +481,7 @@ impl Sim<'_> {
             })
             .collect();
         let mut used = vec![false; self.geo.satellites];
-        let mut order: Vec<(i64, usize)> = Vec::new();
-        for (vessel, queue) in self.terminals.iter().enumerate() {
-            if let Some(q) = queue.iter().find(|q| q.next_try_ms <= t) {
-                order.push((self.out.messages[q.message].generated_ms, vessel));
-            }
-        }
-        order.sort_unstable();
         for (_, vessel) in order {
-            self.vessel_view[vessel].advance(&self.geo.vessel_contacts[vessel], mid_s);
             for _ in 0..cfg.tx_per_slot {
                 let Some(pos) = self.terminals[vessel].iter().position(|q| q.next_try_ms <= t) else { break };
                 let reject_full = bent_pipe.is_none() && cfg.satellite_overflow == SatelliteOverflow::RejectNew;

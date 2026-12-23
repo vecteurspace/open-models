@@ -1,5 +1,6 @@
 //! What the public results say about a vessel that hears nothing, about gaps that cross the
-//! measurement window, and about a queue or a log whose receipts decide nothing.
+//! measurement window, and about a queue or a log whose receipts decide nothing. The last test
+//! holds the receipts of the bundled fleets.
 
 use serde_json::{json, Value};
 use vecteur_constellation_core::{example, run_json};
@@ -185,4 +186,32 @@ fn a_log_is_judged_by_the_receipts_around_its_window() {
     assert_eq!(audit(&[0.0, 15.0, 45.0, 75.0])["status"], "meets");
     // 15 of these 35 minutes lie inside the window.
     assert_eq!(audit(&[0.0, 15.0, 45.0, 80.0])["status"], "fails");
+}
+
+#[test]
+fn the_bundled_fleets_keep_their_receipts() {
+    // First receipts, repeated ones and busy gateway slots, as version 0.3.0 gave them for a stored and
+    // a relayed fleet: as bundled, then with a narrow uplink and, in the second mode, one gateway
+    // that sees no satellite for hours.
+    let receipts = |case: &Value| {
+        let mut seen = Vec::new();
+        for fleet in run(case)["alternatives"].as_array().unwrap() {
+            for mode in fleet["modes"].as_array().unwrap() {
+                let run = &mode["runs"][0];
+                let busy: u64 = run["gateways"].as_array().unwrap().iter().map(|g| g["busy_slots"].as_u64().unwrap()).sum();
+                let [first, repeated] = ["delivered_unique", "duplicate_receipts"].map(|key| run["counts"][key].as_u64().unwrap());
+                seen.push([first, repeated, busy]);
+            }
+        }
+        seen
+    };
+    let mut case = case("fleet_service");
+    case["inputs"]["alternatives"] = json!([case["inputs"]["alternatives"][1], case["inputs"]["alternatives"][5]]);
+    case["inputs"]["seeds"] = json!([1]);
+    assert_eq!(receipts(&case), [[4_853, 108, 1_947], [4_815, 107, 1_610], [4_071, 89, 242_167], [3_819, 86, 222_859]]);
+    case["inputs"]["uplink"]["rating_msgs_per_sat_per_day"] = json!(2_500.0);
+    let others: Vec<Value> =
+        case["inputs"]["gateways"].as_array().unwrap().iter().map(|g| g["id"].clone()).filter(|id| id != "Singapore").collect();
+    case["inputs"]["modes"][1]["unavailable_gateways"] = json!(others);
+    assert_eq!(receipts(&case), [[4_849, 108, 1_930], [4_168, 94, 441], [3_815, 85, 242_167], [505, 6, 14_874]]);
 }
