@@ -137,14 +137,27 @@ impl Refiner<'_> {
     }
 }
 
-/// Windows where `f >= 0`, given `f` sampled on `times` (`values[k] = f(times[k])`).
-pub fn certified_windows(f: &dyn Fn(f64) -> f64, times: &[f64], values: &[f64], bounds: Bounds) -> (Vec<Window>, u32) {
+/// Windows where `f >= 0`, on a uniform grid with `sample(k) = f(times[k])`.
+///
+/// `n` steps after a sample `|fa| >= n L h`, the slope bound still excludes a crossing, so the
+/// search goes straight there. It returns what a visit to every step would return.
+pub fn certified_windows(f: &dyn Fn(f64) -> f64, times: &[f64], sample: &dyn Fn(usize) -> f64, bounds: Bounds) -> (Vec<Window>, u32) {
     let mut refiner = Refiner { f, bounds, roots: Vec::new(), unresolved: 0 };
-    for k in 1..times.len() {
-        refiner.refine(times[k - 1], values[k - 1], times[k], values[k]);
+    let last = times.len() - 1;
+    let step_bound = bounds.slope * (times[1] - times[0]);
+    let mut value = sample(0);
+    let mut open = (value >= 0.0).then(|| times[0]);
+    let mut k = 0;
+    while k < last {
+        let clear = (value.abs() / step_bound) as usize;
+        let next = (k + clear.max(1)).min(last);
+        let ahead = sample(next);
+        if clear == 0 {
+            refiner.refine(times[k], value, times[next], ahead);
+        }
+        (k, value) = (next, ahead);
     }
     let mut windows = Vec::new();
-    let mut open = (values.first().copied().unwrap_or(-1.0) >= 0.0).then(|| times[0]);
     for root in refiner.roots {
         match open.take() {
             Some(start) => windows.push(Window { start, end: root }),
@@ -162,20 +175,17 @@ pub fn access_table(satellites: &[Satellite], stations: &[Station], span: Span) 
     let times = grid(span);
     let mut per_station: Vec<Vec<Contact>> = vec![Vec::new(); stations.len()];
     let mut unresolved_touches = 0;
-    let mut values = vec![0.0; times.len()];
     for (index, sat) in satellites.iter().enumerate() {
         let orbit = &sat.orbit;
         let sat_grid: Vec<[f64; 3]> = times.iter().map(|&t| orbit.unit_ecef(t)).collect();
         for (station, contacts) in stations.iter().zip(per_station.iter_mut()) {
             let cos_limit = coverage_half_angle(orbit.radius_km(), station.mask).cos();
             let site = &station.site;
-            for ((value, &t), s) in values.iter_mut().zip(&times).zip(&sat_grid) {
-                *value = dot(*s, site.unit_ecef(t)) - cos_limit;
-            }
             let f = |t: f64| dot(orbit.unit_ecef(t), site.unit_ecef(t)) - cos_limit;
+            let sample = |k: usize| dot(sat_grid[k], site.unit_ecef(times[k])) - cos_limit;
             let (along, plane) = orbit.rate_parts();
             let bounds = Bounds::for_motion(along, plane, site.angular_speed());
-            let (windows, unresolved) = certified_windows(&f, &times, &values, bounds);
+            let (windows, unresolved) = certified_windows(&f, &times, &sample, bounds);
             unresolved_touches += unresolved;
             contacts.extend(windows.into_iter().map(|window| Contact { sat: index, window }));
         }
@@ -184,4 +194,25 @@ pub fn access_table(satellites: &[Satellite], stations: &[Station], span: Span) 
         contacts.sort_by(|a, b| a.window.start.total_cmp(&b.window.start).then(a.sat.cmp(&b.sat)));
     }
     AccessTable { per_station, unresolved_touches }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_crossing_at_the_steepest_slope_is_never_skipped() {
+        // Rises and falls as fast as the bound allows, and stays above zero for less than half a step.
+        let f = |t: f64| 0.2 - (t.rem_euclid(14.6) - 7.3).abs();
+        let times = grid(Span { start: 0.0, end: 500.0, step: 1.0 });
+        let bounds = Bounds { slope: 1.001, curvature: 1e9 };
+        let (found, unresolved) = certified_windows(&f, &times, &|k| f(times[k]), bounds);
+        let mut every_step = Refiner { f: &f, bounds, roots: Vec::new(), unresolved: 0 };
+        for w in times.windows(2) {
+            every_step.refine(w[0], f(w[0]), w[1], f(w[1]));
+        }
+        assert_eq!(found.len(), 34);
+        assert_eq!(found.iter().flat_map(|w| [w.start, w.end]).collect::<Vec<_>>(), every_step.roots);
+        assert_eq!(unresolved, every_step.unresolved);
+    }
 }

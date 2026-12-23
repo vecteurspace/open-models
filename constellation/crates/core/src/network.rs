@@ -452,14 +452,12 @@ impl Sim<'_> {
 
     fn uplink(&mut self, t: i64, t_end: i64, mid_s: f64, bent_pipe: Option<&[Option<usize>]>) {
         let cfg = self.cfg;
+        let (up, down) = (cfg.uplink.capacity_in(t, t_end), cfg.downlink.capacity_in(t, t_end));
         let mut tokens: Vec<u64> = (0..self.geo.satellites)
-            .map(|sat| {
-                let up = cfg.uplink.capacity_in(t, t_end);
-                match bent_pipe {
-                    Some(assigned) if assigned[sat].is_some() => up.min(cfg.downlink.capacity_in(t, t_end)),
-                    Some(_) => 0,
-                    None => up,
-                }
+            .map(|sat| match bent_pipe {
+                Some(assigned) if assigned[sat].is_some() => up.min(down),
+                Some(_) => 0,
+                None => up,
             })
             .collect();
         let mut used = vec![false; self.geo.satellites];

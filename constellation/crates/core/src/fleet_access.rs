@@ -127,8 +127,8 @@ fn passes(track: &Track, epoch: f64, times: &[f64], positions: &[Vector], up: Ve
             let (h, d) = height(r, up);
             h - d * sine
         };
-        let values: Vec<_> = samples.iter().map(|(h, d)| h - d * sine).collect();
-        certified_windows(&at, times, &values, Bounds { slope: 20.0, curvature: 0.4 })
+        let sample = |k: usize| samples[k].0 - samples[k].1 * sine;
+        certified_windows(&at, times, &sample, Bounds { slope: 20.0, curvature: 0.4 })
     };
     let (windows, n) = search(mask);
     let mut uncertain = n > 0;

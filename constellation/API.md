@@ -454,6 +454,8 @@ result  source "records"|"maxima", promise_text, evidence {receiver_clock, messa
     heard nothing.
   - The `reading` of a queue probe could say that the promise is met under an `undetermined`
     verdict, or that no schedule exists next to a count of schedules.
+- The search for contacts skips the steps where none can begin or end. It finds the same
+  contacts in less time.
 
 ## Individual orbits
 
