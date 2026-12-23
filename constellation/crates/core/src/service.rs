@@ -624,7 +624,8 @@ fn cause(
     } else {
         "trailing_edge"
     };
-    let closing = receipts.iter().find(|(r, _)| *r == gap.to && kind != "trailing_edge").map(|&(_, i)| &out.messages[i]);
+    let opened = receipts.iter().any(|(r, _)| *r == gap.from);
+    let closing = receipts.iter().find(|(r, _)| *r == gap.to).map(|&(_, i)| &out.messages[i]);
     let (longest_dark, covered) = out_of_view(merged, gap.from as f64 / 1_000.0, gap.to as f64 / 1_000.0);
     let mine = || out.messages.iter().filter(|m| m.vessel as usize == vessel);
     let mut dropped: std::collections::BTreeMap<&str, u64> = std::collections::BTreeMap::new();
@@ -663,8 +664,8 @@ fn cause(
         }
     };
     let mut text = match kind {
-        "trailing_edge" => format!("no receipt after {}; ", clock(gap.from)),
-        "leading_edge" => format!("no receipt before {}; ", clock(gap.to)),
+        "trailing_edge" if closing.is_none() => format!("no receipt after {}; ", clock(gap.from)),
+        "leading_edge" if !opened => format!("no receipt before {}; ", clock(gap.to)),
         _ => String::new(),
     };
     let dominant = match (next, parts) {
@@ -730,35 +731,37 @@ fn vessel_run(plan: &Plan, receipts: &[(i64, usize)], out: &RunOutput) -> Vessel
     VesselRun { summary, status, margin, latencies }
 }
 
-fn gaps_of(plan: &Plan, receipts: &[(i64, usize)], summary: &GapSummary) -> Vec<i64> {
+/// The gaps of one vessel, each once: with no receipt inside, both edges are the same gap.
+fn gaps_of(plan: &Plan, receipts: &[(i64, usize)], summary: &GapSummary) -> Vec<Interval> {
     let inside: Vec<i64> = receipts.iter().map(|r| r.0).filter(|t| *t >= plan.window.from && *t <= plan.window.to).collect();
-    let mut gaps: Vec<i64> = inside.windows(2).map(|w| w[1] - w[0]).collect();
-    for edge in [summary.leading, summary.trailing] {
-        // Edges enter the distribution when the policy counts them or when they prove a breach.
-        if plan.rule.policy == EdgePolicy::IncludeEdges || plan.rule.breached_by(edge) {
-            gaps.push(edge.length());
-        }
-    }
+    let mut gaps: Vec<Interval> = inside.windows(2).map(|w| Interval { from: w[0], to: w[1] }).collect();
+    let edges = if inside.is_empty() { vec![summary.leading] } else { vec![summary.leading, summary.trailing] };
+    // Edges enter the distribution when the policy counts them or when they prove a breach.
+    gaps.extend(edges.into_iter().filter(|e| plan.rule.policy != EdgePolicy::InteriorOnly || plan.rule.breached_by(*e)));
     gaps
 }
 
-fn age_peak(plan: &Plan, receipts: &[(i64, usize)], out: &RunOutput) -> Option<i64> {
-    let mut order: Vec<(i64, i64)> = receipts.iter().map(|&(r, i)| (r, out.messages[i].generated_ms)).collect();
+/// Time inside the window spent beyond the limit since the receipt that opened the gap.
+fn beyond_limit(gap: Interval, limit: i64, window: Interval) -> i64 {
+    (gap.to.min(window.to) - (gap.from + limit).max(window.from)).max(0)
+}
+
+/// Largest age of the freshest report received. Before a first receipt the age counts from
+/// t = 0, a lower bound.
+fn age_peak(window: Interval, mut order: Vec<(i64, i64)>) -> i64 {
     order.sort_unstable();
     let mut best: Option<i64> = None;
-    let mut peak: Option<i64> = None;
+    let mut peak = 0;
     for (r, g) in order {
-        if r > plan.window.to {
+        if r > window.to {
             break;
         }
-        if r > plan.window.from {
-            if let Some(b) = best {
-                peak = Some(peak.map_or(r - b, |p: i64| p.max(r - b)));
-            }
+        if r > window.from {
+            peak = peak.max(r - best.unwrap_or(0));
         }
-        best = Some(best.map_or(g, |b: i64| b.max(g)));
+        best = Some(best.map_or(g, |b| b.max(g)));
     }
-    best.map(|b| peak.map_or(plan.window.to - b, |p| p.max(plan.window.to - b)))
+    peak.max(window.to - best.unwrap_or(0))
 }
 
 fn mode_geometry(
@@ -831,17 +834,17 @@ fn run_mode(
         let mut all_gaps: Vec<f64> = Vec::new();
         let mut all_latency: Vec<f64> = Vec::new();
         let mut out_of_promise = 0i64;
-        let mut age: Option<i64> = None;
+        let mut age = 0i64;
         for (v, run) in vessels.iter().enumerate() {
             for g in gaps_of(plan, &receipts[v], &run.summary) {
-                all_gaps.push(minutes(g));
-                out_of_promise += (g - plan.limit_ms).max(0);
+                all_gaps.push(minutes(g.length()));
+                out_of_promise += beyond_limit(g, plan.limit_ms, plan.window);
             }
             all_latency.extend(&run.latencies);
-            if let Some(a) = age_peak(plan, &receipts[v], &out) {
-                age = Some(age.map_or(a, |b: i64| b.max(a)));
-            }
+            age = age.max(age_peak(plan.window, receipts[v].iter().map(|&(r, i)| (r, out.messages[i].generated_ms)).collect()));
         }
+        let whole = plan.rule.policy == EdgePolicy::Whole;
+        let open = |edge: usize| vessels.iter().filter(|v| v.summary.open[edge]).count();
         let failing = vessels.iter().filter(|v| v.status == Status::Fails).count();
         let undetermined = vessels.iter().filter(|v| v.status == Status::Undetermined).count();
         let worst = vessels
@@ -867,7 +870,7 @@ fn run_mode(
                         "max_gap_min": r.summary.governing.map(|g| minutes(g.length())),
                         "interior_max_gap_min": r.summary.interior.map(|g| minutes(g.length())),
                         "leading_edge_min": minutes(r.summary.leading.length()), "trailing_edge_min": minutes(r.summary.trailing.length()),
-                        "edge_breach": r.summary.edge_breach,
+                        "edge_breach": r.summary.edge_breach, "open_edges": whole.then(|| json!({"start": r.summary.open[0], "end": r.summary.open[1]})),
                         "margin_min": r.margin.map(minutes), "status": r.status.as_str(),
                         "latency_min": tails(&mut r.latencies.clone()), "access": access[v],
                         "dropped": dropped_by_vessel(v), "pending": pending_by_vessel(v),
@@ -903,11 +906,12 @@ fn run_mode(
                 "vessels_total": vessels.len(), "vessels_meeting": vessels.iter().filter(|v| v.status == Status::Meets).count(),
                 "vessels_failing": failing, "vessels_undetermined": undetermined,
                 "max_gap_min": worst.map(|w| minutes(w.1.length())),
+                "open_edges": whole.then(|| json!({"start": open(0), "end": open(1)})),
                 "limiting_vessel": worst.map(|w| plan.vessel_ids[w.0].clone()),
                 "limiting_gap": worst.map(|w| json!({"from_min": minutes(w.1.from), "to_min": minutes(w.1.to), "length_min": minutes(w.1.length()), "cause": cause_value})),
                 "limiting_reason": cause_text.clone(),
                 "gap_min": tails(&mut all_gaps), "latency_min": tails(&mut all_latency),
-                "age_peak_min": age.map(minutes),
+                "age_peak_min": minutes(age),
                 "time_out_of_promise_fraction": out_of_promise as f64 / window_len,
                 "worst_margin_min": worst_margin.map(minutes),
             },
@@ -1219,6 +1223,9 @@ pub fn run(inputs: &Value, env: &mut Envelope) -> Checked<Value> {
         "Routing is a fixed greedy rule (the visible working satellite with free capacity and the longest remaining pass), not an optimised schedule: adding a satellite or a gateway can occasionally lengthen a gap.".to_string(),
         "Results hold for the simulated horizon, window, modes and seeds only.".to_string(),
     ];
+    if plan.rule.policy == EdgePolicy::Whole {
+        limits.push("Each gap that touches the window is counted from receipt to receipt. A vessel without a receipt between t = 0 and the window, or between the window and the horizon, has an open edge: it fails when the silence already breaches the limit, and is undetermined otherwise.".to_string());
+    }
     if short_total > 0 {
         limits.push(format!(
             "{short_total} access windows last less than one slot: such a pass is used for a whole slot when it contains a slot midpoint and missed otherwise, so a gap bounded by one can be off by more than one slot."

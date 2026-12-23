@@ -241,16 +241,29 @@ fn simulate(p: &Probe) -> Simulated {
     Simulated { fates, trace }
 }
 
-/// Governing gap of sorted receipts, written independently of `gaps` for the enumeration:
-/// with edges, the boundaries are receipts; without, an edge still counts once it breaches.
-fn brute_max_gap(receipts: &mut [i64], p: &Probe) -> Option<i64> {
+/// Governing gap of sorted receipts and whether receipts close it, written independently of
+/// `gaps` for the enumeration: with edges, the boundaries are receipts; without, an edge still
+/// counts once it breaches; whole gaps run to the receipts around the window.
+fn brute_max_gap(receipts: &mut [i64], p: &Probe) -> Option<(i64, bool)> {
     receipts.sort_unstable();
+    if p.policy == crate::gaps::EdgePolicy::Whole {
+        let closed = receipts.iter().any(|t| *t <= p.window.from) && receipts.iter().any(|t| *t >= p.window.to);
+        let mut marks = receipts.to_vec();
+        if receipts.iter().all(|t| *t > p.window.from) {
+            marks.insert(0, p.window.from);
+        }
+        if receipts.iter().all(|t| *t < p.window.to) {
+            marks.push(p.window.to);
+        }
+        let touching = marks.windows(2).filter(|w| w[1] > p.window.from && w[0] < p.window.to);
+        return touching.map(|w| w[1] - w[0]).max().map(|gap| (gap, closed));
+    }
     let inside: Vec<i64> = receipts.iter().copied().filter(|t| *t >= p.window.from && *t <= p.window.to).collect();
     let edges = [inside.first().map_or(p.window.to, |f| *f) - p.window.from, p.window.to - inside.last().map_or(p.window.from, |l| *l)];
     let interior = inside.windows(2).map(|w| w[1] - w[0]).max();
     let breach = |g: i64| !p.comparison.accepts(g.cmp(&p.limit));
     let counted_edges = edges.into_iter().filter(|e| p.policy == crate::gaps::EdgePolicy::IncludeEdges || breach(*e));
-    counted_edges.chain(interior).max()
+    counted_edges.chain(interior).max().map(|gap| (gap, true))
 }
 
 struct Enumeration {
@@ -295,9 +308,9 @@ fn enumerate(p: &Probe, simulated: &[Fate]) -> Enumeration {
                 .filter(|&m| p.freshness.is_none_or(|f| p.slots[choice[m]] + p.transit - p.messages[m].ready <= f))
                 .map(|m| p.slots[choice[m]] + p.transit)
                 .collect();
-            if let Some(gap) = brute_max_gap(&mut receipts, p) {
+            if let Some((gap, closed)) = brute_max_gap(&mut receipts, p) {
                 result.best = Some(result.best.map_or(gap, |b: i64| b.min(gap)));
-                if p.comparison.accepts(gap.cmp(&p.limit)) {
+                if closed && p.comparison.accepts(gap.cmp(&p.limit)) {
                     result.meeting += 1;
                 }
             }
@@ -390,12 +403,14 @@ pub fn run(inputs: &Value, env: &mut Envelope) -> Checked<Value> {
             "fifo_result_is_feasible": e.contains_fifo,
             "enumerated_fifo_schedules": e.enumerated_fifo.len(),
             "fifo_matches_enumerated_fifo": simulated_choice.is_some_and(|c| e.enumerated_fifo.len() == 1 && e.enumerated_fifo[0] == c),
-            "reading": match (e.best, status) {
-                (Some(best), Status::Fails) if !p.comparison.accepts(best.cmp(&p.limit)) =>
+            "reading": match (e.feasible, status) {
+                (0, _) => "no complete drop-free schedule exists for these slots",
+                (_, Status::Undetermined) => "the receipts of first-in-first-out cannot decide the promise",
+                (_, Status::Meets) => "first-in-first-out meets the promise",
+                (_, Status::Fails) if e.meeting > 0 => "another service order meets the promise: the queue discipline causes the breach",
+                (_, Status::Fails) if e.best.is_some_and(|best| !p.comparison.accepts(best.cmp(&p.limit))) =>
                     "no service order can meet the promise with these slots: the slot schedule, not the queue discipline, sets the gap",
-                (Some(_), Status::Fails) => "another service order meets the promise: the queue discipline causes the breach",
-                (None, _) => "no complete drop-free schedule exists for these slots",
-                _ => "first-in-first-out meets the promise",
+                (_, Status::Fails) => "first-in-first-out breaks the promise; the receipts cannot decide the other service orders",
             },
         })
     });
@@ -422,6 +437,7 @@ pub fn run(inputs: &Value, env: &mut Envelope) -> Checked<Value> {
             "leading_edge": edges(summary.leading),
             "trailing_edge": edges(summary.trailing),
             "edge_breach": summary.edge_breach,
+            "open_edges": (p.policy == crate::gaps::EdgePolicy::Whole).then(|| json!({"start": summary.open[0], "end": summary.open[1]})),
         },
         "max_gap_min": summary.governing.map(|i| min(i.length())),
         "max_latency_min": max_latency.map(min),

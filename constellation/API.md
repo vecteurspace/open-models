@@ -1,11 +1,11 @@
 # vecteur_constellation — API contract
 
 This page describes scenario schema `vecteur.constellation.scenario/1` and result schema
-`vecteur.constellation.result/1`, package 0.3.0.
+`vecteur.constellation.result/1`, package 0.4.0. See [what changed](#changes-in-040).
 
 ```python
 import vecteur_constellation as vc
-vc.__version__                          # "0.3.0"
+vc.__version__                          # "0.4.0"
 vc.example_names()                      # bundled examples; the first is the default
 scenario = vc.example()                 # the flagship fleet_service scenario, as a fresh dict
 scenario = vc.example("queue_probe")    # unknown name: ValueError
@@ -127,10 +127,15 @@ envelope raises `ScenarioError`.
 
 ```text
 {"max_gap_min" > 0, "comparison": "at_most"|"less_than",
- "edge_policy": "include_edges"|"interior_only", "freshness_limit_min": num|null}
+ "edge_policy": "include_edges"|"interior_only"|"whole", "freshness_limit_min": num|null}
 ```
 
-- `include_edges` counts both window boundaries as receipts, which is conservative.
+- `whole` counts every gap that touches the window from receipt to receipt, with the receipts
+  outside it. Give the simulation time before and after the window. An edge that no receipt
+  closes is open: the vessel fails when the silence already breaches the limit, and is
+  `undetermined` otherwise. `open_edges` says which edge.
+- `include_edges` counts both window boundaries as receipts. It cuts a gap that crosses one,
+  so it can clear a vessel whose real gap is too long.
 - `interior_only` ignores an edge while that edge is within the limit. An edge that already
   breaches the limit proves a breach: it governs and fails the vessel, with
   `edge_breach: true`. A vessel with no receipt in a window longer than the limit
@@ -225,11 +230,12 @@ alternatives[] {name, walker, payload, gateways[], cost {build_eur, launch_eur, 
               dropped {terminal_overflow, uplink_retry_exhausted, satellite_overflow, downlink_retry_exhausted},
               pending {terminal, satellite}, conserved},
       fleet {vessels_total, vessels_meeting, vessels_failing, vessels_undetermined, max_gap_min,
+             open_edges {start, end} (vessels)|null,
              limiting_vessel, limiting_gap {from_min, to_min, length_min, cause}, limiting_reason,
              gap_min {p50,p95,p99,max,count}, latency_min {p50,p95,p99,max,count}, age_peak_min,
              time_out_of_promise_fraction, worst_margin_min},
       vessels[]|null {id, receipts, max_gap_min, interior_max_gap_min, leading_edge_min, trailing_edge_min,
-                      edge_breach, margin_min, status, latency_min{…}, access {coverage_fraction, p95_wait_min,
+                      edge_breach, open_edges {start, end}|null, margin_min, status, latency_min{…}, access {coverage_fraction, p95_wait_min,
                       max_wait_min, censored}, dropped, pending},
       satellites[]|null {id, failed, uplink {contact_s, capacity_msgs, attempts, successes, busy_slots},
                          downlink {contact_s, capacity_msgs, assigned_capacity_msgs, attempts, successes},
@@ -262,6 +268,11 @@ minutes since t = 0.
   Each could hide at most a grazing pass, or a dropout shorter than 1 ms. A non-zero count
   is also stated in `limits`.
 - "Every seed" means the N seeds simulated. It is a sample, not a probability bound.
+- `gap_min` holds each gap once. A vessel with no receipt in the window has one gap.
+- `time_out_of_promise_fraction` is the share of the window, over all vessels, spent beyond the
+  limit since the last receipt.
+- `age_peak_min` is the largest age of the freshest report received, over the window and all
+  vessels. Before a first receipt it counts from t = 0, which is a lower bound.
 
 ## kind = daily_capacity_screen
 
@@ -373,7 +384,7 @@ inputs  {messages [{id, ready_min}], initial_backlog [{id, ready_min}], buffer_c
 result  receipts[{id, ready_min, served_min, slot_index, receipt_min, latency_min, counted_as_update}],
         dropped[{id, reason, at_min}], pending[id], counts {messages, initial_backlog, delivered, dropped,
         pending, conserved}, gaps {receipts_in_window, governing, interior_max_min, leading_edge, trailing_edge,
-        edge_breach}, max_gap_min, max_latency_min, margin_min, margin_exact, verdict, trace[{t_min, event, id, queue}],
+        edge_breach, open_edges {start, end}|null}, max_gap_min, max_latency_min, margin_min, margin_exact, verdict, trace[{t_min, event, id, queue}],
         enumeration {method, complete_feasible_schedules, schedules_meeting_promise,
                      min_achievable_max_gap_min, fifo_result_is_feasible, enumerated_fifo_schedules,
                      fifo_matches_enumerated_fifo, reading}|null,
@@ -396,7 +407,7 @@ result  source "records"|"maxima", promise_text, evidence {receiver_clock, messa
         logging_complete, missing[], duplicate_rule, edge_policy},
         coverage {required_pairs, observed_required_pairs, missing_count, missing[<=200], duplicated[<=200],
                   duplicated_count, unexpected[<=200], unexpected_count},
-        per[] {vessel, mode, receipts|readings, duplicates?, observed_max_gap_min, governing, edge_breach, …,
+        per[] {vessel, mode, receipts|readings, duplicates?, observed_max_gap_min, governing, edge_breach, open_edges, …,
                status, margin_min, margin_exact, reason},
         overall {status "meets"|"fails"|"undetermined", margin_min|null, margin_exact|null, reason,
                  failing_pairs, undetermined_pairs, limiting {vessel, mode}|null},
@@ -429,6 +440,20 @@ result  source "records"|"maxima", promise_text, evidence {receiver_clock, messa
 - A computed result carries `basis`, in addition to the shared header.
 - A ground track larger than its point limit is a `range` error, not an envelope refusal.
   It limits an output the caller asked for, not the model's tested scope.
+
+## Changes in 0.4.0
+
+- The edge policy `whole` is new. It counts each gap from receipt to receipt, also beyond the
+  window, and `open_edges` names an edge that no receipt closes.
+- `include_edges` works as before. This page called it conservative, and it is not: it cuts a
+  gap that crosses the window, so it can clear a vessel whose real gap is too long.
+- Three results were wrong in 0.3.0:
+  - A vessel with no receipt in the window had its silence counted twice, in `gap_min` and in
+    `time_out_of_promise_fraction`, which could pass 1.
+  - `age_peak_min` left out the time before a first receipt. It was null for a fleet that
+    heard nothing.
+  - The `reading` of a queue probe could say that the promise is met under an `undetermined`
+    verdict, or that no schedule exists next to a count of schedules.
 
 ## Individual orbits
 

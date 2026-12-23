@@ -363,6 +363,8 @@ pub enum EdgePolicyIn {
     IncludeEdges,
     /// Interior gaps only.
     InteriorOnly,
+    /// Every gap that touches the window, whole.
+    Whole,
 }
 
 impl EdgePolicyIn {
@@ -371,6 +373,7 @@ impl EdgePolicyIn {
         match self {
             EdgePolicyIn::IncludeEdges => EdgePolicy::IncludeEdges,
             EdgePolicyIn::InteriorOnly => EdgePolicy::InteriorOnly,
+            EdgePolicyIn::Whole => EdgePolicy::Whole,
         }
     }
 
@@ -379,6 +382,7 @@ impl EdgePolicyIn {
         match self {
             EdgePolicyIn::IncludeEdges => "include_edges",
             EdgePolicyIn::InteriorOnly => "interior_only",
+            EdgePolicyIn::Whole => "whole",
         }
     }
 }
@@ -408,7 +412,11 @@ impl PromiseIn {
             Some(limit) => format!(", counting only receipts at most {limit} min old"),
             None => String::new(),
         };
-        format!("every vessel's gap between server receipts is {cmp} {} min ({} edges){fresh}", self.max_gap_min, self.edge_policy.as_str())
+        let edges = match self.edge_policy {
+            EdgePolicyIn::Whole => "whole gaps".to_string(),
+            policy => format!("{} edges", policy.as_str()),
+        };
+        format!("every vessel's gap between server receipts is {cmp} {} min ({edges}){fresh}", self.max_gap_min)
     }
 }
 

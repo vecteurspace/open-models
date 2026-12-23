@@ -4,7 +4,7 @@
 
 use crate::error::{Checked, Code, Envelope, InputError};
 use crate::exact::Ratio;
-use crate::gaps::{judge, summarize, Interval, Rule, Status};
+use crate::gaps::{judge, summarize, EdgePolicy, Interval, Rule, Status};
 use crate::input::{field, fixed, join, keys, list, typed, unique, within, Nullable, PromiseIn};
 use crate::probe::UNIT;
 use serde::Deserialize;
@@ -174,6 +174,9 @@ pub fn run(inputs: &Value, env: &mut Envelope) -> Checked<Value> {
                             "complete log silent at a window edge for longer than the limit: a breach whatever lies outside the window"
                         }
                         Status::Fails => "confirmed missed delivery: the logged gap breaches the limit",
+                        Status::Undetermined if s.open != [false, false] => {
+                            "a gap at the edge of the window has no receipt beyond it in the log, so it can be longer than observed"
+                        }
                         Status::Undetermined => {
                             "fewer than two receipts inside the window for an interior-only promise and no edge breaches the limit"
                         }
@@ -187,6 +190,7 @@ pub fn run(inputs: &Value, env: &mut Envelope) -> Checked<Value> {
                 "interior_max_gap_min": s.interior.map(|g| minutes(g.length())),
                 "leading_edge_min": minutes(s.leading.length()), "trailing_edge_min": minutes(s.trailing.length()),
                 "governing": s.governing.map(span), "edge_breach": s.edge_breach,
+                "open_edges": (policy == EdgePolicy::Whole).then(|| json!({"start": s.open[0], "end": s.open[1]})),
                 "status": status.as_str(), "margin_min": margin.map(minutes), "margin_exact": margin.map(exact), "reason": reason,
             });
             let margin = (status != Status::Undetermined).then_some(margin).flatten();
@@ -227,7 +231,7 @@ pub fn run(inputs: &Value, env: &mut Envelope) -> Checked<Value> {
         .map(|(v, m)| json!({"vessel": v, "mode": m}))
         .collect();
     // A complete log with no record of a required pair proves the pair silent for the whole
-    // window; when the window alone breaches the limit, that is a breach under either policy.
+    // window; when the window alone breaches the limit, that is a breach under every policy.
     let silence = Rule { limit, comparison, policy };
     if source == "records" && missing_evidence.is_empty() && silence.breached_by(window) {
         for entry in &missing {
@@ -299,7 +303,7 @@ pub fn run(inputs: &Value, env: &mut Envelope) -> Checked<Value> {
         },
         "assumptions": [
             "Receipt times are on the stated receiver clock; a repeated message_id counts once, at its first receipt.",
-            "A gap is judged only inside the stated window; edges follow the promise's edge policy, and an edge that alone breaches the limit fails the pair under either policy.",
+            "Gaps are judged over the stated window. Its edges follow the promise's edge policy, and an edge that alone breaches the limit fails the pair under every policy.",
         ],
         "limits": [
             "The audit judges the records given. Incomplete logging or an absent clock, identity or source locator leaves the verdict undetermined, never met; so does a required pair with no record, unless the log is complete and the window alone breaches the limit, which fails the pair.",
