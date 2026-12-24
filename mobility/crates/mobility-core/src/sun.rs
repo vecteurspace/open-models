@@ -1,11 +1,11 @@
-//! Calendar epoch, low-precision Sun direction and the cylindrical Earth shadow.
+//! Calendar epoch, low-precision places of the Sun and the Moon, and the cylindrical Earth shadow.
 //!
 //! Sun: U.S. Naval Observatory / Astronomical Almanac low-precision formulas (stated accuracy
 //! about 0.01 degree between 1950 and 2050). UTC is used for TT (69 s, a 0.001 degree Sun
 //! motion, is below that accuracy). Frame: mean equator and equinox of date, treated as the
 //! same inertial frame as the orbit elements at this fidelity.
 
-use crate::constants::EARTH_RADIUS;
+use crate::constants::{ASTRONOMICAL_UNIT, EARTH_RADIUS, MU_MOON, MU_SUN};
 
 /// A UTC calendar instant parsed from `YYYY-MM-DDTHH:MM:SSZ`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -102,6 +102,35 @@ pub fn sun_direction(d: f64) -> [f64; 3] {
 pub fn sun_distance_au(d: f64) -> f64 {
     let g = (357.528 + 0.985_600_3 * d).to_radians();
     1.000_14 - 0.016_71 * g.cos() - 0.000_14 * (2.0 * g).cos()
+}
+
+/// Gravitational parameter, m^3/s^2, and geocentric position, m, of the Sun and of the Moon at `d` days after J2000.0, in the
+/// same axes as [`sun_direction`]. The Moon follows the low-precision series of the Astronomical Almanac: within 0.4 degree and
+/// 0.4 % of the distance of ERFA's `moon98` over 2000-2050.
+pub fn sun_and_moon(d: f64) -> [(f64, [f64; 3]); 2] {
+    let t = d / 36_525.0;
+    let sine = |a: f64, phase: f64, rate: f64| a * (phase + rate * t).to_radians().sin();
+    let cosine = |a: f64, phase: f64, rate: f64| a * (phase + rate * t).to_radians().cos();
+    let lon = 218.32
+        + 481_267.881 * t
+        + sine(6.29, 135.0, 477_198.87)
+        + sine(-1.27, 259.3, -413_335.36)
+        + sine(0.66, 235.7, 890_534.22)
+        + sine(0.21, 269.9, 954_397.74)
+        + sine(-0.19, 357.5, 35_999.05)
+        + sine(-0.11, 186.5, 966_404.03);
+    let lat = sine(5.13, 93.3, 483_202.02) + sine(0.28, 228.2, 960_400.89) + sine(-0.28, 318.3, 6_003.15) + sine(-0.17, 217.6, -407_332.21);
+    let parallax = 0.9508
+        + cosine(0.0518, 135.0, 477_198.87)
+        + cosine(0.0095, 259.3, -413_335.36)
+        + cosine(0.0078, 235.7, 890_534.22)
+        + cosine(0.0028, 269.9, 954_397.74);
+    let r = EARTH_RADIUS / parallax.to_radians().sin();
+    let ((sl, cl), (sb, cb)) = (lon.to_radians().sin_cos(), lat.to_radians().sin_cos());
+    let (se, ce) = (23.439 - 0.000_000_4 * d).to_radians().sin_cos();
+    let moon = [r * cb * cl, r * (ce * cb * sl - se * sb), r * (se * cb * sl + ce * sb)];
+    let sun = sun_direction(d).map(|c| c * sun_distance_au(d) * ASTRONOMICAL_UNIT);
+    [(MU_SUN, sun), (MU_MOON, moon)]
 }
 
 /// Ecliptic longitude of the Sun in degrees [0, 360) at `d` days after J2000.0.

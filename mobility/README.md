@@ -24,6 +24,34 @@ assert arrival(0.70) == ("no", 158.63)
 assert arrival(0.80) == ("yes", 139.63)
 ```
 
+## Let the Sun and the Moon pull
+
+A scenario leaves them out unless it asks for them. They turn the plane and
+move the perigee, also while the electric start waits.
+
+```python
+def pulled(duty):
+    case["force_model"]["sun_moon"] = True
+    return arrival(duty)
+
+assert pulled(0.80) == ("yes", 140.05)
+assert pulled(0.70) == ("no", 159.22)
+```
+
+## Give the mean orbit
+
+`initial_orbit` is the mean orbit. Its apogee is the altitude that the
+spacecraft reaches. The orbit that a launch provider states at injection, near
+perigee, shows an apogee up to 190 km higher for a transfer to GEO.
+
+## Look for a second arrival day
+
+With the perigee 90 or 270 degrees from the node as the electric thrust starts,
+the steering stands between two ways of turning the plane, and a hair decides.
+The arrival can jump by weeks there. Fly the scenario again with the perigee
+one degree lower and one degree higher. On a circular orbit the jump is a
+matter of days. See [API.md](API.md#decision-rule-settled-open-and-withheld).
+
 ## Inspect both contracts
 
 The [examples](examples/) include a deadline inside the uncertainty band,

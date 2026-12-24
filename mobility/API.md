@@ -16,11 +16,11 @@ vm.ScenarioError                   # invalid input; .errors = [{"code", "path", 
 vm.__version__                     # package version = engine version (one owner: the Cargo workspace)
 ```
 
-Nothing is defaulted: every input key below is required; *nullable* keys must be present and may be
-`null`. Unknown keys, wrong types, booleans for numbers, NaN or Infinity, non-string object keys,
-tuples or other non-JSON Python types, a wrong schema string and out-of-range values raise
-`ScenarioError` before any computation. An internal fault (a non-finite result) raises
-`RuntimeError`; it is a defect, never an answer.
+Every input key below is required, except `force_model.sun_moon`, which counts as `false` when it
+is absent. *Nullable* keys must be present and may be `null`. Unknown keys, wrong types, booleans
+for numbers, NaN or Infinity, non-string object keys, tuples or other non-JSON Python types, a
+wrong schema string and out-of-range values raise `ScenarioError` before any computation. An
+internal fault (a non-finite result) raises `RuntimeError`; it is a defect, never an answer.
 
 Error codes in `ScenarioError.errors[].code` and in the command's invalid report:
 
@@ -63,8 +63,8 @@ Units are in the key names. Ranges are inclusive unless written with `(` or `)`.
 | `spacecraft.separated_mass_kg` | num | 100-20000 | Wet mass at separation |
 | `spacecraft.chemical_propellant_loaded_kg` | num | >= 0 | Chemical propellant on board (a requirement, never a stop) |
 | `spacecraft.electric_propellant_loaded_kg` | num | >= 0 | Electric propellant on board; loads sum < separated mass |
-| `initial_orbit.perigee_altitude_km` | num | 150-40000 | Above the 6378.137 km equatorial radius |
-| `initial_orbit.apogee_altitude_km` | num | >= perigee, <= 100000 | |
+| `initial_orbit.perigee_altitude_km` | num | 150-40000 | Above the 6378.137 km equatorial radius. The orbit given is the mean one (see "Mean orbit") |
+| `initial_orbit.apogee_altitude_km` | num | >= perigee, <= 100000 | Of the mean orbit: the altitude that the spacecraft reaches |
 | `initial_orbit.inclination_deg` | num | 0-90 | To the Earth equator (mean of date, treated as inertial) |
 | `initial_orbit.raan_deg` | num | [0, 360) | |
 | `initial_orbit.argument_of_perigee_deg` | num | [0, 360) | Separation happens at perigee |
@@ -95,6 +95,7 @@ Units are in the key names. Ranges are inclusive unless written with `(` or `)`.
 | `arrival.max_transfer_days` | num | 1-2000 | Integration stops; status `not_converged` beyond |
 | `force_model.j2` | bool | | Secular J2 drift of node and perigee in the electric phase and in the wait before it |
 | `force_model.earth_shadow` | bool | | No electric thrust in the cylindrical umbra |
+| `force_model.sun_moon` | bool, optional | | Pull of the Sun and the Moon, averaged over each revolution, in the electric phase and in the wait before it. Their places come from short series, within 0.4 degrees and 0.4 % of ERFA `moon98` for the Moon from 2000 to 2050 |
 | `numerics.step_days` | num | 0.01-5 (envelope <= 0.5) | Largest RK4 step of the averaged electric phase |
 | `numerics.nodes_per_orbit` | int | 24-720 (envelope >= 96) | Mean-anomaly nodes of the orbit average |
 | `requirements.min_arrival_mass_kg` | num | > 0 | Mass at GEO arrival must be at least this |
@@ -119,6 +120,12 @@ Units are in the key names. Ranges are inclusive unless written with `(` or `)`.
 | `study` | obj, nullable | | `null`: no frontier and no order study |
 | `study.chemical_fraction_points` | list[num] | 1-21 values in [0, 1], increasing | Frontier sweep, below |
 | `study.evaluate_all_orders` | bool | | Evaluate every handover order |
+
+**Mean orbit.** `initial_orbit` is the orbit without the swings that J2 makes within each
+revolution. A launch provider often states the orbit at injection, near perigee. There the same
+transfer orbit to GEO shows an apogee up to 190 km higher, and one that reaches 60,000 km about
+400 km higher. Average such a state over one revolution before you enter it. In 1,222 flights by
+direct integration the two readings moved the arrival by at most 1.7 days.
 
 **Plane change.** Each apogee burn changes the speed and turns the velocity about the radius vector
 by the planned share of `initial inclination - target_inclination_deg`. On the line of nodes this
@@ -148,7 +155,17 @@ band is `2 x |refined - nominal|` for the arrival day and mass. The pessimistic 
 arrival later and lighter by the model-error allowance (1.5 % of the electric time and propellant,
 plus the finite-burn allowance on each chemical burn) plus the band; the optimistic edge moves it
 earlier and heavier by the band. A requirement is `settled` when it is met in all four states or
-missed in all four.
+missed in all four. On an electric phase shorter than 66 days, 1.5 % is less than one revolution at
+GEO, and an averaged flight cannot place an arrival within a revolution. Allow one on either side.
+
+**Two ways to turn the plane.** The steering turns the plane on the side of the orbit where that goes
+fastest. When the perigee lies 90 or 270 deg from the node as the first firing begins, both sides are
+equal, and a hair decides between them. The arrival day jumps there, by up to 43 days in 200 sampled
+launches. The four states above stand on one side of the jump, so a verdict can read settled although
+the launch has two arrival days. Near such an angle, fly the scenario again with
+`argument_of_perigee_deg` one degree lower and one degree higher. J2 turns the perigee while the
+electric start waits: count that in. A circular orbit has its perigee anywhere. Fly it again with an
+eccentricity of 0.001 and the perigee at either node. The days differed by up to 5 there.
 
 - `answer.verdict` is `yes` when every requirement is met in all four states, `no` when at least
   one requirement is missed in every state, and `open` when the states disagree. `answer.reasons`
@@ -198,6 +215,9 @@ tested envelope; `unsupported[]` names each failed check and every number sectio
 | `model.constants.g0_m_s2` | num | |
 | `model.constants.geo_radius_m` | num | From Kepler's third law with the constants above |
 | `model.constants.perigee_floor_altitude_m` | num | Lowest perigee accepted (no drag model) |
+| `model.constants.astronomical_unit_m` | num | Only with `force_model.sun_moon` |
+| `model.constants.mu_sun_m3_s2` | num | Only with `force_model.sun_moon` |
+| `model.constants.mu_moon_m3_s2` | num | Only with `force_model.sun_moon` |
 | `case.id` | str | Echo |
 | `case.title` | str | Echo |
 | `case.origin` | str | Echo |
