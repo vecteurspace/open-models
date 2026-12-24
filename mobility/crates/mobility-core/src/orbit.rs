@@ -45,6 +45,12 @@ impl Classical {
         Self { a: 0.5 * (rp + ra), e: (ra - rp) / (ra + rp), i, raan, argp }
     }
 
+    /// The orbit after `t_s` seconds without thrust: J2 turns its node and perigee.
+    pub fn coasted(&self, t_s: f64) -> Self {
+        let (raan_dot, argp_dot) = j2_rates(self.a, self.a * (1.0 - self.e * self.e), self.i);
+        Self { raan: self.raan + raan_dot * t_s, argp: self.argp + argp_dot * t_s, ..*self }
+    }
+
     /// The same orbit in modified equinoctial elements.
     pub fn to_equinoctial(&self) -> Equinoctial {
         let lon_peri = self.raan + self.argp;
@@ -127,14 +133,8 @@ impl Equinoctial {
     }
 
     /// Secular J2 drift of (p, f, g, h, k): the node and perigee rotate, size and shape do not.
-    /// First-order rates, e.g. Vallado, Fundamentals of Astrodynamics and Applications, 4th ed.,
-    /// eqs. 9-41: dW/dt = -1.5 n J2 (R/p)^2 cos i, dw/dt = 0.75 n J2 (R/p)^2 (5 cos^2 i - 1).
     pub fn j2_secular_derivative(&self) -> [f64; 5] {
-        let n = (MU_EARTH / self.a().powi(3)).sqrt();
-        let c = self.i().cos();
-        let factor = n * J2 * (EARTH_RADIUS / self.p).powi(2);
-        let raan_dot = -1.5 * factor * c;
-        let argp_dot = 0.75 * factor * (5.0 * c * c - 1.0);
+        let (raan_dot, argp_dot) = j2_rates(self.a(), self.p, self.i());
         let lon_peri_dot = raan_dot + argp_dot;
         [0.0, -lon_peri_dot * self.g, lon_peri_dot * self.f, -raan_dot * self.k, raan_dot * self.h]
     }
@@ -148,6 +148,16 @@ impl Equinoctial {
     pub fn from_array(x: &[f64]) -> Self {
         Self { p: x[0], f: x[1], g: x[2], h: x[3], k: x[4] }
     }
+}
+
+/// Secular J2 rates of node and perigee, rad/s. First order, e.g. Vallado, Fundamentals of
+/// Astrodynamics and Applications, 4th ed., eqs. 9-41: dW/dt = -1.5 n J2 (R/p)^2 cos i,
+/// dw/dt = 0.75 n J2 (R/p)^2 (5 cos^2 i - 1).
+fn j2_rates(a: f64, p: f64, i: f64) -> (f64, f64) {
+    let n = (MU_EARTH / a.powi(3)).sqrt();
+    let c = i.cos();
+    let factor = n * J2 * (EARTH_RADIUS / p).powi(2);
+    (-1.5 * factor * c, 0.75 * factor * (5.0 * c * c - 1.0))
 }
 
 /// Eccentric anomaly solving Kepler's equation M = E - e sin E by Newton's method (e < 1).

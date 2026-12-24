@@ -83,7 +83,7 @@ Units are in the key names. Ranges are inclusive unless written with `(` or `)`.
 | `electric_propulsion.bus_power_w` | num | 0-50000, < array power | Housekeeping load served first |
 | `electric_propulsion.array_power_loss_per_year` | num | 0-0.5 | Loss linear in time, fraction per Julian year, on top of the distance law |
 | `electric_propulsion.duty_cycle` | num | (0, 1] | Fraction of eligible (sunlit, effective) time firing |
-| `electric_propulsion.start_delay_days` | num | 0-60 | From the last burn (or separation) to the first firing |
+| `electric_propulsion.start_delay_days` | num | 0-60 | From the last burn (or separation) to the first firing. The orbit coasts, and J2 turns its node and perigee |
 | `electric_steering.law` | str | `q_law` | Petropoulos Q-law on a, e, i (only law supported) |
 | `electric_steering.weights.semi_major_axis` | num | 0.01-100 | Q-law weight (path control) |
 | `electric_steering.weights.eccentricity` | num | 0.01-100 | Q-law weight (path control) |
@@ -93,7 +93,7 @@ Units are in the key names. Ranges are inclusive unless written with `(` or `)`.
 | `arrival.eccentricity_tolerance` | num | 0.0001-0.05 | |
 | `arrival.inclination_tolerance_deg` | num | 0.001-1 | |
 | `arrival.max_transfer_days` | num | 1-2000 | Integration stops; status `not_converged` beyond |
-| `force_model.j2` | bool | | Secular J2 drift of node and perigee in the electric phase |
+| `force_model.j2` | bool | | Secular J2 drift of node and perigee in the electric phase and in the wait before it |
 | `force_model.earth_shadow` | bool | | No electric thrust in the cylindrical umbra |
 | `numerics.step_days` | num | 0.01-5 (envelope <= 0.5) | Largest RK4 step of the averaged electric phase |
 | `numerics.nodes_per_orbit` | int | 24-720 (envelope >= 96) | Mean-anomaly nodes of the orbit average |

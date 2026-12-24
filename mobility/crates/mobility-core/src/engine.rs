@@ -263,10 +263,13 @@ impl<'a> Context<'a> {
     fn transfer(&self, plan: &ChemicalPlan, step_days: f64, nodes: u32) -> Transfer {
         let chem = chemical::fly(&self.initial, plan, &self.engine, self.m0);
         let cfg = self.electric_config(step_days, nodes);
-        let x0 = chem.orbit_end.to_equinoctial();
+        let mut start = chem.orbit_end;
         // An orbit already inside the GEO tolerances arrives at the last burn, not after a delay.
-        let delay = if cfg.within_tolerances(&x0) { 0.0 } else { self.sc.electric.start_delay_days * DAY };
-        let elec = electric::fly(&cfg, x0, chem.m_end, chem.end_t_s + delay);
+        let delay = if cfg.within_tolerances(&start.to_equinoctial()) { 0.0 } else { self.sc.electric.start_delay_days * DAY };
+        if cfg.j2 {
+            start = start.coasted(delay);
+        }
+        let elec = electric::fly(&cfg, start.to_equinoctial(), chem.m_end, chem.end_t_s + delay);
         Transfer { start_perigee_radius: self.initial.a * (1.0 - self.initial.e), chem, elec }
     }
 
@@ -1222,7 +1225,7 @@ fn assumptions(sc: &Scenario) -> Vec<String> {
         "Day 0 is separation at perigee of the initial orbit at the stated epoch.".to_string(),
         "Gravity is two-body plus, when enabled, the secular J2 drift of node and perigee; drag, lunar and solar gravity and solar pressure are not modelled.".to_string(),
         "Chemical burns are impulsive at apogee and split equally along the straight segment in the apogee's horizontal velocity plane; each changes the speed and turns the velocity about the radius vector by the planned angle. The plane reached is computed from the apogee's position: off the line of nodes it is less inclined than planned only down to the apogee latitude, and the electric phase removes the rest. Finite-burn arcs are checked against the envelope, not corrected.".to_string(),
-        "J2 drift during the chemical phase and the electric start delay is neglected.".to_string(),
+        "J2 drift during the chemical phase is neglected.".to_string(),
         "The electric phase uses the Gauss equations averaged over each revolution with Q-law steering on semi-major axis, eccentricity and inclination; node and perigee are free.".to_string(),
         "Electric thrust and specific impulse are constant at the stated operating point. Array output is P(t) = P_sep x (R_sep / R(t))^2 x (1 - loss x t / 365.25 d): the inverse square of the Earth-Sun distance relative to separation (low-precision Sun formulas) times a loss linear in time. The thrusters operating are the whole number that output supports after the bus load; the duty cycle scales thrust and flow uniformly.".to_string(),
         "Arrival is the first instant all three GEO tolerances hold; phasing to the first slot is folded into the station acquisition time.".to_string(),

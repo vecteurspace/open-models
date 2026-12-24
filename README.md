@@ -8,7 +8,7 @@ published value. Each computed result records its scenario digest, assumptions a
 | Decision | Change one input | Inspect the result |
 | --- | --- | --- |
 | [Constellation](constellation/) · Can the service meet a maximum gap? | Restore one missing server receipt at minute 30 | The measured gap falls from 30 to 15 minutes. An incomplete log leaves the verdict open. |
-| [Mobility](mobility/) · Can the spacecraft arrive before day 150? | Reduce electric duty from 80% to 70% | Arrival moves from day 139.62 to day 158.60. Check each payload handover separately. |
+| [Mobility](mobility/) · Can the spacecraft arrive before day 150? | Reduce electric duty from 80% to 70% | Arrival moves from day 139.63 to day 158.63. Check each payload handover separately. |
 
 The examples below each model show how to reproduce these changes and undo
 them. Their outcomes depend on the stated assumptions. They establish neither

@@ -19,9 +19,9 @@ def arrival(duty):
     answer = mobility.simulate(case)["answer"]
     return answer["verdict"], round(answer["arrival_day"], 2)
 
-assert arrival(0.80) == ("yes", 139.62)
-assert arrival(0.70) == ("no", 158.60)
-assert arrival(0.80) == ("yes", 139.62)
+assert arrival(0.80) == ("yes", 139.63)
+assert arrival(0.70) == ("no", 158.63)
+assert arrival(0.80) == ("yes", 139.63)
 ```
 
 ## Inspect both contracts
