@@ -155,17 +155,30 @@ band is `2 x |refined - nominal|` for the arrival day and mass. The pessimistic 
 arrival later and lighter by the model-error allowance (1.5 % of the electric time and propellant,
 plus the finite-burn allowance on each chemical burn) plus the band; the optimistic edge moves it
 earlier and heavier by the band. A requirement is `settled` when it is met in all four states or
-missed in all four. On an electric phase shorter than 66 days, 1.5 % is less than one revolution at
-GEO, and an averaged flight cannot place an arrival within a revolution. Allow one on either side.
+missed in all four. An averaged flight cannot place an arrival within a revolution, and the
+optimistic edge moves by the band alone. Allow one revolution on either side, however long the
+electric phase is.
+
+**What the 1.5 % stands on.** Two programs that share no code flew 1,608 drawn transfers step by step,
+under J2, the Sun and the Moon. They steered with the weights 1, 1, 1 or 1, 0.5, 2 for the semi-major
+axis, the eccentricity and the inclination, without a coasting threshold or a chemical burn. Their
+largest accelerations were 8e-6 to 3e-4 m/s2. With one revolution allowed on either side, 1,605
+arrived between the two edges. With other weights, some with a threshold, 23 of 167 did not: one
+arrived 187 days after the late edge and five never did. Check such a transfer by direct integration.
+
+The four states do not hold a pull that the scenario leaves out. Without `force_model.sun_moon` a
+slow transfer from 35,313 x 35,786 km arrives on day 398, and with it on day 314.
 
 **Two ways to turn the plane.** The steering turns the plane on the side of the orbit where that goes
-fastest. When the perigee lies 90 or 270 deg from the node as the first firing begins, both sides are
-equal, and a hair decides between them. The arrival day jumps there, by up to 43 days in 200 sampled
-launches. The four states above stand on one side of the jump, so a verdict can read settled although
-the launch has two arrival days. Near such an angle, fly the scenario again with
-`argument_of_perigee_deg` one degree lower and one degree higher. J2 turns the perigee while the
-electric start waits: count that in. A circular orbit has its perigee anywhere. Fly it again with an
-eccentricity of 0.001 and the perigee at either node. The days differed by up to 5 there.
+fastest. When the perigee passes 90 or 270 deg from the node, both sides are equal, and a hair decides
+between them. J2 turns the perigee while the thrust works, so a launch can stand on that edge although
+its perigee is far from these angles at the first firing. The weaker the thrust, the farther it can be.
+The two sides can arrive months apart: one launch, with its perigee 56 deg from the node at the first
+firing, arrives on day 718 with an `argument_of_perigee_deg` of 47.9 and on day 616 with 48.4. The four
+states above stand on one side, so a verdict can read settled although the launch has two arrival days.
+Whatever the angle, fly the scenario again with `argument_of_perigee_deg` one degree lower and one
+degree higher. A circular orbit has its perigee anywhere. Fly it again with an eccentricity of 0.001
+and the perigee at either node. The days differed by up to 5 there.
 
 - `answer.verdict` is `yes` when every requirement is met in all four states, `no` when at least
   one requirement is missed in every state, and `open` when the states disagree. `answer.reasons`

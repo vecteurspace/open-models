@@ -169,3 +169,65 @@ fn a_scenario_that_does_not_ask_for_the_pull_flies_without_it() {
     case["force_model"]["sun_moon"] = json!("yes");
     assert_eq!(run(&case)["errors"][0]["path"], "force_model.sun_moon");
 }
+
+#[test]
+fn a_slow_transfer_shows_what_the_pull_left_out_can_cost() {
+    // Step by step it arrives on day 314.15 with the pull and on day 397.79 without.
+    let mut case =
+        scenario("2024-07-26T07:05:34Z", 4130.0, 20.96, 1384.0, 0.8955, [35_312.5, 35_786.0, 3.773, 272.39, 72.62], [1.0, 1.0, 1.0], 0.0);
+    assert!((arrival(&case) - 314.15).abs() < 0.5, "{}", arrival(&case));
+    case["force_model"]["sun_moon"] = json!(false);
+    assert!((arrival(&case) - 397.79).abs() < 0.5, "{}", arrival(&case));
+    let words = run(&case).to_string();
+    assert!(words.contains("from day 314 to day 398. Set force_model.sun_moon to true"), "{words}");
+}
+
+#[test]
+fn a_launch_can_have_two_arrival_days_far_from_ninety_degrees() {
+    // The perigee stands 56 degrees from the node at the first firing. Step by step, half a degree moves the arrival from day 718.82 to 615.06.
+    for (argp, day) in [(47.9, 718.82), (48.4, 615.06)] {
+        let mut case =
+            scenario("2021-01-05T05:46:55Z", 2357.0, 82.24, 2150.0, 0.9625, [1_372.0, 30_640.0, 27.0, 124.5, argp], [1.0, 0.5, 2.0], 14.0);
+        case["arrival"]["max_transfer_days"] = json!(900.0);
+        case["requirements"]["arrival_deadline_day"] = json!(900.0);
+        assert!((arrival(&case) - day).abs() < 1.5, "{} for {day}", arrival(&case));
+        let result = run(&case);
+        let rows = result["requirements"].as_array().expect("the requirements");
+        assert!(rows.iter().all(|r| r["settled"] == true), "{rows:?}");
+    }
+}
+
+#[test]
+fn a_perigee_of_exactly_150_km_is_accepted() {
+    // a (1 - e) brings 55 of these 140 perigees back some nanometres below the altitude given.
+    for (apogee, pull) in (1_000..=70_000).step_by(500).chain([35_786]).flat_map(|a| [(a, false), (a, true)]) {
+        let mut case = scenario(
+            "2024-07-26T07:05:34Z",
+            2000.0,
+            100.0,
+            1384.0,
+            0.9,
+            [150.0, f64::from(apogee), 10.0, 100.0, 20.0],
+            [1.0, 1.0, 1.0],
+            0.0,
+        );
+        case["arrival"]["max_transfer_days"] = json!(1.0);
+        case["force_model"]["sun_moon"] = json!(pull);
+        let result = run(&case);
+        assert_eq!(result["status"], "computed", "apogee {apogee} km, pull {pull}: {}", result["unsupported"]);
+    }
+}
+
+#[test]
+fn a_missing_key_says_that_it_has_no_default() {
+    let mut case =
+        scenario("2027-01-01T00:00:00Z", 2000.0, 150.0, 1800.0, 0.95, [250.0, 35_786.0, 27.0, 100.0, 178.0], [1.0, 1.0, 1.0], 0.0);
+    case["force_model"] = json!({"earth_shadow": true});
+    let result = run(&case);
+    let errors = result["errors"].as_array().expect("the errors");
+    assert_eq!(errors.len(), 1, "{errors:?}");
+    assert_eq!(
+        (&errors[0]["path"], &errors[0]["message"]),
+        (&json!("force_model.j2"), &json!("missing (this key is required and has no default)"))
+    );
+}

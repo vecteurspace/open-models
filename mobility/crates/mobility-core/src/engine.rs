@@ -127,7 +127,14 @@ impl Transfer {
     fn min_perigee_altitude_km(&self) -> f64 {
         let chem = self.chem.burns.iter().map(|b| b.perigee_after).fold(self.start_perigee_radius, f64::min);
         let wait = self.wait_low.map_or(f64::INFINITY, |(radius, _)| radius);
-        (chem.min(wait).min(self.elec.min_perigee_radius) - EARTH_RADIUS) / 1000.0
+        let lowest = (chem.min(wait).min(self.elec.min_perigee_radius) - EARTH_RADIUS) / 1000.0;
+        // A perigee given at the floor comes back from a (1 - e) some nanometres below it.
+        let floor = PERIGEE_FLOOR_ALTITUDE / 1000.0;
+        if (lowest - floor).abs() < 1e-6 {
+            floor
+        } else {
+            lowest
+        }
     }
     /// Why the perigee has a floor. When the Sun and the Moon pull it below, also the day and what to change.
     fn perigee_note(&self) -> String {
@@ -321,7 +328,7 @@ impl<'a> Context<'a> {
                 note: if s.sun_moon {
                     "The averaged pull of the Sun and the Moon is checked against direct integration up to this apogee."
                 } else {
-                    "Lunar and solar gravity are neglected; that is only defensible below this apogee."
+                    "The averaged flight is checked against direct integration up to this apogee. The pull of the Sun and the Moon is left out, which can cost far more than the stated allowance: it moved the arrival of one slow transfer from day 314 to day 398. Set force_model.sun_moon to true to count it."
                 }
                 .into(),
             },
@@ -723,7 +730,7 @@ fn uncertainty_json(d: &Decision, out: &Out) -> Value {
         "verdict_robust": d.all_met(2) == d.all_met(0),
         "basis": [
             format!("Numerical band: {} times the change under the refined integration (see numerical_check), both ways.", envelope::NUMERICAL_BAND_FACTOR),
-            format!("Orbit averaging is taken as optimistic by up to {:.1} % of the electric time and propellant: the largest residual against direct integration with the same guidance in the sampled cases (validation V-AVG), with margin. A sampled allowance, not a proven bound.", 100.0 * envelope::AVERAGING_UNCERTAINTY),
+            format!("Orbit averaging is taken as optimistic by up to {:.1} % of the electric time and propellant. With one revolution allowed on either side, 1,605 of 1,608 transfers flown step by step arrived inside this allowance. All steered with the weights 1, 1, 1 or 1, 0.5, 2 and without a coasting threshold. With others an arrival can lie far outside. A sampled allowance, not a proven bound.", 100.0 * envelope::AVERAGING_UNCERTAINTY),
             format!("Impulsive burns miss up to {:.1} % x (arc / {:.0} deg)^2 of each burn's velocity change (validation V-BURN).", 100.0 * envelope::BURN_LOSS_AT_MAX_ARC, envelope::MAX_BURN_ARC_DEG),
             "The allowance excludes other steering laws and forces outside the stated model. The comparisons do not bound the difference from an optimal trajectory.".to_string(),
         ],

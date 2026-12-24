@@ -46,11 +46,19 @@ perigee, shows an apogee up to 190 km higher for a transfer to GEO.
 
 ## Look for a second arrival day
 
-With the perigee 90 or 270 degrees from the node as the electric thrust starts,
-the steering stands between two ways of turning the plane, and a hair decides.
-The arrival can jump by weeks there. Fly the scenario again with the perigee
-one degree lower and one degree higher. On a circular orbit the jump is a
-matter of days. See [API.md](API.md#decision-rule-settled-open-and-withheld).
+The steering can stand between two ways of turning the plane, and then a hair
+decides. The arrival jumps there, by days or by months, and both answers read
+settled. The Earth's flattening turns the perigee during the flight, so no angle
+at the start is safe. Fly every scenario again with the perigee one degree lower
+and one degree higher. See
+[API.md](API.md#decision-rule-settled-open-and-withheld).
+
+## Know what the range holds
+
+The range around an arrival was tested with two settings of the steering
+weights, 1, 1, 1 and 1, 0.5, 2. With others the arrival can lie far outside it.
+The range never holds the pull of the Sun and the Moon when a scenario leaves it
+out. See [API.md](API.md#decision-rule-settled-open-and-withheld).
 
 ## Inspect both contracts
 

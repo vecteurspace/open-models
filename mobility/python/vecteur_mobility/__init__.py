@@ -7,9 +7,9 @@ Public API (see API.md):
     ScenarioError                raised for invalid input; .errors lists {"code", "path", "message"}
     __version__                  package and engine version (one owner: the Cargo workspace)
 
-Every input key is required and nothing is defaulted. Validation, physics and the result
-document live in the compiled Rust engine; this module only converts between dict and JSON
-text, refusing values that JSON would silently reinterpret.
+Every input key is required, except force_model.sun_moon, which counts as false when it is
+absent. Validation, physics and the result document live in the compiled Rust engine; this module
+only converts between dict and JSON text, refusing values that JSON would silently reinterpret.
 """
 
 from __future__ import annotations

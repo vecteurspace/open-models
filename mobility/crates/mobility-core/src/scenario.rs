@@ -1,5 +1,6 @@
-//! Strict scenario reader: every key required, unknown keys refused, types and physical ranges
-//! checked, all problems reported at once with their JSON path. Nothing is defaulted.
+//! Strict scenario reader: every key required, except `force_model.sun_moon`, which counts as false
+//! when it is absent. Unknown keys refused, types and physical ranges checked, all problems reported
+//! at once with their JSON path.
 
 use crate::service::{Customer, DeadlineRule, Propulsion};
 use crate::sun::Epoch;
@@ -265,7 +266,7 @@ impl Reader {
         };
         for key in keys {
             if !map.contains_key(*key) {
-                self.err("missing_key", join(path, key), "missing (every key is required; nothing is defaulted)");
+                self.err("missing_key", join(path, key), "missing (this key is required and has no default)");
             }
         }
         for key in map.keys() {
