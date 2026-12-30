@@ -1,5 +1,6 @@
-//! Strict scenario reader: every key required, unknown keys refused, types and physical ranges
-//! checked, all problems reported at once with their JSON path. Nothing is defaulted.
+//! Strict scenario reader: every key required, except `force_model.sun_moon`, which counts as false
+//! when it is absent. Unknown keys refused, types and physical ranges checked, all problems reported
+//! at once with their JSON path.
 
 use crate::service::{Customer, DeadlineRule, Propulsion};
 use crate::sun::Epoch;
@@ -120,6 +121,8 @@ pub struct Solver {
     pub max_transfer_days: f64,
     /// Secular J2.
     pub j2: bool,
+    /// Pull of the Sun and the Moon. Off when the scenario does not name it.
+    pub sun_moon: bool,
     /// Cylindrical shadow.
     pub earth_shadow: bool,
     /// Step, days.
@@ -252,17 +255,22 @@ impl Reader {
 
     /// The object at `path` with exactly `keys`; missing and unknown keys are reported.
     fn object<'v>(&mut self, v: &'v Value, path: &str, keys: &[&str]) -> Option<&'v Map<String, Value>> {
+        self.object_with(v, path, keys, &[])
+    }
+
+    /// An object that may also hold the `optional` keys.
+    fn object_with<'v>(&mut self, v: &'v Value, path: &str, keys: &[&str], optional: &[&str]) -> Option<&'v Map<String, Value>> {
         let Some(map) = v.as_object() else {
             self.err("wrong_type", if path.is_empty() { "$" } else { path }, "expected an object");
             return None;
         };
         for key in keys {
             if !map.contains_key(*key) {
-                self.err("missing_key", join(path, key), "missing (every key is required; nothing is defaulted)");
+                self.err("missing_key", join(path, key), "missing (this key is required and has no default)");
             }
         }
         for key in map.keys() {
-            if !keys.contains(&key.as_str()) {
+            if !keys.contains(&key.as_str()) && !optional.contains(&key.as_str()) {
                 self.err("unknown_key", join(path, key), "unknown key");
             }
         }
@@ -626,15 +634,17 @@ fn read_solver(r: &mut Reader, top: &Map<String, Value>) -> Option<Solver> {
         )
     });
     let pf = "force_model";
-    let force =
-        top.get(pf).and_then(|v| r.object(v, pf, &["j2", "earth_shadow"])).map(|o| (r.flag(o, pf, "j2"), r.flag(o, pf, "earth_shadow")));
+    let force = top.get(pf).and_then(|v| r.object_with(v, pf, &["j2", "earth_shadow"], &["sun_moon"])).map(|o| {
+        let sun_moon = if o.contains_key("sun_moon") { r.flag(o, pf, "sun_moon") } else { Some(false) };
+        (r.flag(o, pf, "j2"), r.flag(o, pf, "earth_shadow"), sun_moon)
+    });
     let pn = "numerics";
     let numerics = top
         .get(pn)
         .and_then(|v| r.object(v, pn, &["step_days", "nodes_per_orbit"]))
         .map(|o| (r.num(o, pn, "step_days", Range::closed(0.01, 5.0), "days"), r.int(o, pn, "nodes_per_orbit", 24, 720)));
     let (ta, te, ti, max_days) = arrival?;
-    let (j2, shadow) = force?;
+    let (j2, shadow, sun_moon) = force?;
     let (step, nodes) = numerics?;
     Some(Solver {
         tol_a_km: ta?,
@@ -642,6 +652,7 @@ fn read_solver(r: &mut Reader, top: &Map<String, Value>) -> Option<Solver> {
         tol_i_deg: ti?,
         max_transfer_days: max_days?,
         j2: j2?,
+        sun_moon: sun_moon?,
         earth_shadow: shadow?,
         step_days: step?,
         nodes_per_orbit: nodes?,

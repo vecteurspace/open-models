@@ -5,7 +5,8 @@
 //! uniform rule in mean anomaly, i.e. uniform in time. At each node the Q-law sets the thrust
 //! direction; the node thrusts only if it is sunlit (when the shadow is modelled) and its
 //! relative effectivity reaches the coasting threshold. Duty cycle scales the thrust and the
-//! mass flow uniformly. Secular J2 rotates the node and perigee. The array output is
+//! mass flow uniformly. Secular J2 rotates the node and perigee; the pull of the Sun and the Moon,
+//! when it is asked for, is averaged over the revolution as well. The array output is
 //! P(t) = P_sep (R_sep / R(t))^2 (1 - loss t / year): the inverse square of the Earth-Sun
 //! distance relative to separation times a loss linear in time; the thrusters that run are the
 //! whole number the output supports after the bus load, each at its fixed operating point.
@@ -20,7 +21,7 @@ use crate::constants::{DAY, JULIAN_YEAR_DAYS};
 use crate::orbit::{eccentric_anomaly, true_anomaly, Equinoctial};
 use crate::qlaw::{steer, QLaw};
 use crate::rocket::mass_flow;
-use crate::sun::{in_cylindrical_shadow, sun_direction, sun_distance_au};
+use crate::sun::{in_cylindrical_shadow, sun_and_moon, sun_direction, sun_distance_au};
 use crate::units::{Newtons, Seconds};
 use std::f64::consts::TAU;
 
@@ -94,6 +95,8 @@ pub struct ElectricConfig {
     pub coast_threshold: f64,
     /// Secular J2 on or off.
     pub j2: bool,
+    /// Pull of the Sun and the Moon on or off.
+    pub sun_moon: bool,
     /// Cylindrical shadow on or off.
     pub shadow: bool,
     /// Quadrature nodes per revolution.
@@ -274,8 +277,8 @@ impl<'a> Integrator<'a> {
         for rate in out.iter_mut().take(5) {
             *rate /= n;
         }
-        if cfg.j2 {
-            for (rate, drift) in out.iter_mut().zip(x.j2_secular_derivative()) {
+        if cfg.j2 || cfg.sun_moon {
+            for (rate, drift) in out.iter_mut().zip(drift(cfg, t, &x)) {
                 *rate += drift;
             }
         }
@@ -338,6 +341,40 @@ fn axpy(y: &State, k: &State, h: f64) -> State {
         out[j] += h * k[j];
     }
     out
+}
+
+/// Averaged rates of (p, f, g, h, k) without thrust, `t` seconds after separation.
+fn drift(cfg: &ElectricConfig, t: f64, x: &Equinoctial) -> [f64; 5] {
+    let mut out = if cfg.sun_moon { x.third_body_derivative(&sun_and_moon(cfg.epoch_days + t / DAY)) } else { [0.0; 5] };
+    if cfg.j2 {
+        for (rate, turn) in out.iter_mut().zip(x.j2_secular_derivative()) {
+            *rate += turn;
+        }
+    }
+    out
+}
+
+/// Follow the orbit without thrust from `t0_s` to `t1_s` after separation. Returns the orbit at the end and the lowest perigee
+/// on the way: its radius, m, and its time, s.
+pub fn coast(cfg: &ElectricConfig, x0: Equinoctial, t0_s: f64, t1_s: f64) -> (Equinoctial, (f64, f64)) {
+    let steps = ((t1_s - t0_s) / cfg.step_s).ceil().max(1.0);
+    let h = (t1_s - t0_s) / steps;
+    let rate = |t: f64, y: &[f64; 5]| drift(cfg, t, &Equinoctial::from_array(y));
+    let add = |y: &[f64; 5], k: &[f64; 5], h: f64| std::array::from_fn::<f64, 5, _>(|j| y[j] + h * k[j]);
+    let (mut y, mut low) = (x0.to_array(), (x0.perigee_radius(), t0_s));
+    for j in 0..steps as usize {
+        let t = t0_s + h * j as f64;
+        let k1 = rate(t, &y);
+        let k2 = rate(t + 0.5 * h, &add(&y, &k1, 0.5 * h));
+        let k3 = rate(t + 0.5 * h, &add(&y, &k2, 0.5 * h));
+        let k4 = rate(t + h, &add(&y, &k3, h));
+        y = std::array::from_fn(|i| y[i] + h / 6.0 * (k1[i] + 2.0 * k2[i] + 2.0 * k3[i] + k4[i]));
+        let perigee = Equinoctial::from_array(&y).perigee_radius();
+        if perigee < low.0 {
+            low = (perigee, t + h);
+        }
+    }
+    (Equinoctial::from_array(&y), low)
 }
 
 /// Fly the electric phase from elements `x0` and mass `m0` starting `t0_s` after separation.

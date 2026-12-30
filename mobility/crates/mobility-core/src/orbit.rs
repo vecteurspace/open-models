@@ -45,6 +45,12 @@ impl Classical {
         Self { a: 0.5 * (rp + ra), e: (ra - rp) / (ra + rp), i, raan, argp }
     }
 
+    /// The orbit after `t_s` seconds without thrust: J2 turns its node and perigee.
+    pub fn coasted(&self, t_s: f64) -> Self {
+        let (raan_dot, argp_dot) = j2_rates(self.a, self.a * (1.0 - self.e * self.e), self.i);
+        Self { raan: self.raan + raan_dot * t_s, argp: self.argp + argp_dot * t_s, ..*self }
+    }
+
     /// The same orbit in modified equinoctial elements.
     pub fn to_equinoctial(&self) -> Equinoctial {
         let lon_peri = self.raan + self.argp;
@@ -127,16 +133,51 @@ impl Equinoctial {
     }
 
     /// Secular J2 drift of (p, f, g, h, k): the node and perigee rotate, size and shape do not.
-    /// First-order rates, e.g. Vallado, Fundamentals of Astrodynamics and Applications, 4th ed.,
-    /// eqs. 9-41: dW/dt = -1.5 n J2 (R/p)^2 cos i, dw/dt = 0.75 n J2 (R/p)^2 (5 cos^2 i - 1).
     pub fn j2_secular_derivative(&self) -> [f64; 5] {
-        let n = (MU_EARTH / self.a().powi(3)).sqrt();
-        let c = self.i().cos();
-        let factor = n * J2 * (EARTH_RADIUS / self.p).powi(2);
-        let raan_dot = -1.5 * factor * c;
-        let argp_dot = 0.75 * factor * (5.0 * c * c - 1.0);
+        let (raan_dot, argp_dot) = j2_rates(self.a(), self.p, self.i());
         let lon_peri_dot = raan_dot + argp_dot;
         [0.0, -lon_peri_dot * self.g, lon_peri_dot * self.f, -raan_dot * self.k, raan_dot * self.h]
+    }
+
+    /// Radial, transverse and normal parts, at true longitude `l`, of the acceleration that the bodies give the satellite beyond
+    /// the one they give the Earth.
+    fn tide(&self, l: f64, bodies: &[(f64, [f64; 3])]) -> [f64; 3] {
+        let r = self.position(l);
+        let dot = |a: &[f64; 3], b: &[f64; 3]| a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+        let cube = |v: &[f64; 3]| dot(v, v) * dot(v, v).sqrt();
+        let mut pull = [0.0; 3];
+        for (mu, s) in bodies {
+            let to = [s[0] - r[0], s[1] - r[1], s[2] - r[2]];
+            let (near, far) = (1.0 / cube(&to), 1.0 / cube(s));
+            for j in 0..3 {
+                pull[j] += mu * (to[j] * near - s[j] * far);
+            }
+        }
+        let s2 = 1.0 + self.h * self.h + self.k * self.k;
+        let n = [2.0 * self.k / s2, -2.0 * self.h / s2, (1.0 - self.h * self.h - self.k * self.k) / s2];
+        let size = dot(&r, &r).sqrt();
+        let u = r.map(|c| c / size);
+        let t = [n[1] * u[2] - n[2] * u[1], n[2] * u[0] - n[0] * u[2], n[0] * u[1] - n[1] * u[0]];
+        [dot(&pull, &u), dot(&pull, &t), dot(&pull, &n)]
+    }
+
+    /// Rates of (p, f, g, h, k) under the pull of other bodies, averaged over one revolution with the orbit and the bodies held
+    /// still. A body is its gravitational parameter, m^3/s^2, and its geocentric position, m.
+    pub fn third_body_derivative(&self, bodies: &[(f64, [f64; 3])]) -> [f64; 5] {
+        // Uniform in eccentric anomaly, where the average is close to a short trigonometric sum, so a dozen points are enough.
+        const POINTS: u32 = 12;
+        let (e, lon_peri) = (self.e(), self.lon_perigee());
+        let mut out = [0.0; 5];
+        for j in 0..POINTS {
+            let anomaly = TAU * f64::from(j) / f64::from(POINTS);
+            let share = (1.0 - e * anomaly.cos()) / f64::from(POINTS);
+            let l = lon_peri + true_anomaly(anomaly, e);
+            let pull = self.tide(l, bodies);
+            for (row, rate) in self.gauss_matrix(l).iter().zip(out.iter_mut()) {
+                *rate += share * (row[0] * pull[0] + row[1] * pull[1] + row[2] * pull[2]);
+            }
+        }
+        out
     }
 
     /// Components as an array (p, f, g, h, k).
@@ -148,6 +189,16 @@ impl Equinoctial {
     pub fn from_array(x: &[f64]) -> Self {
         Self { p: x[0], f: x[1], g: x[2], h: x[3], k: x[4] }
     }
+}
+
+/// Secular J2 rates of node and perigee, rad/s. First order, e.g. Vallado, Fundamentals of
+/// Astrodynamics and Applications, 4th ed., eqs. 9-41: dW/dt = -1.5 n J2 (R/p)^2 cos i,
+/// dw/dt = 0.75 n J2 (R/p)^2 (5 cos^2 i - 1).
+fn j2_rates(a: f64, p: f64, i: f64) -> (f64, f64) {
+    let n = (MU_EARTH / a.powi(3)).sqrt();
+    let c = i.cos();
+    let factor = n * J2 * (EARTH_RADIUS / p).powi(2);
+    (-1.5 * factor * c, 0.75 * factor * (5.0 * c * c - 1.0))
 }
 
 /// Eccentric anomaly solving Kepler's equation M = E - e sin E by Newton's method (e < 1).

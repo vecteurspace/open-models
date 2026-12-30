@@ -2,8 +2,9 @@
 //! orbit, with ordered customer handovers, reserve and contract balance.
 //!
 //! The public entry is [`simulate_json`]: scenario JSON text in, result JSON text out. Every
-//! input key is required, nothing is defaulted, and an input outside the tested envelope
-//! gets a typed refusal instead of numbers. See `API.md` for the contract.
+//! input key is required, except `force_model.sun_moon`, which counts as false when it is absent.
+//! An input outside the tested envelope gets a typed refusal instead of numbers. See `API.md` for
+//! the contract.
 
 #![forbid(unsafe_code)]
 

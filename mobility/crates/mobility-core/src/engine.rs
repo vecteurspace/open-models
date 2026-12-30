@@ -70,7 +70,7 @@ struct Check {
     value: f64,
     limit: f64,
     at_most: bool,
-    note: &'static str,
+    note: String,
 }
 
 impl Check {
@@ -100,6 +100,8 @@ struct Transfer {
     start_perigee_radius: f64,
     chem: ChemicalOutcome,
     elec: ElectricOutcome,
+    /// Under the pull of the Sun and the Moon: the lowest perigee of the wait, its radius, m, and its time, s.
+    wait_low: Option<(f64, f64)>,
 }
 
 impl Transfer {
@@ -124,7 +126,32 @@ impl Transfer {
     /// Lowest perigee altitude flown from the initial orbit to arrival, km.
     fn min_perigee_altitude_km(&self) -> f64 {
         let chem = self.chem.burns.iter().map(|b| b.perigee_after).fold(self.start_perigee_radius, f64::min);
-        (chem.min(self.elec.min_perigee_radius) - EARTH_RADIUS) / 1000.0
+        let wait = self.wait_low.map_or(f64::INFINITY, |(radius, _)| radius);
+        let lowest = (chem.min(wait).min(self.elec.min_perigee_radius) - EARTH_RADIUS) / 1000.0;
+        // A perigee given at the floor comes back from a (1 - e) some nanometres below it.
+        let floor = PERIGEE_FLOOR_ALTITUDE / 1000.0;
+        if (lowest - floor).abs() < 1e-6 {
+            floor
+        } else {
+            lowest
+        }
+    }
+    /// Why the perigee has a floor. When the Sun and the Moon pull it below, also the day and what to change.
+    fn perigee_note(&self) -> String {
+        let height = self.min_perigee_altitude_km();
+        match self.wait_low {
+            Some((radius, t)) if height < PERIGEE_FLOOR_ALTITUDE / 1000.0 => {
+                let flown = self.elec.samples.iter().map(|s| (s.x.perigee_radius(), s.t_s));
+                let (_, t) = flown.fold((radius, t), |low, s| if s.0 < low.0 { s } else { low });
+                let (pull, change) = if t <= self.elec.t_start_s {
+                    ("The Sun and the Moon lower the perigee", "Fire earlier, separate with a higher perigee")
+                } else {
+                    ("The Sun and the Moon help to lower the perigee", "Separate with a higher perigee")
+                };
+                format!("{pull} to {height:.0} km on day {:.0}. Drag is not modelled, so it must stay above this limit. {change}, or choose another date or node.", t / DAY)
+            }
+            _ => "Drag is not modelled; the perigee must stay above this altitude.".into(),
+        }
     }
     /// What the transfer delivers, as judged against the requirements.
     fn outcome(&self, m0: f64) -> Outcome {
@@ -161,7 +188,7 @@ impl Transfer {
                 value: self.max_arc_deg(),
                 limit: envelope::MAX_BURN_ARC_DEG,
                 at_most: true,
-                note: "Impulsive burns are checked against finite burns up to this arc; split the chemical phase into more burns.",
+                note: "Impulsive burns are checked against finite burns up to this arc; split the chemical phase into more burns.".into(),
             },
             Check {
                 id: "max_electric_acceleration_m_s2",
@@ -169,7 +196,7 @@ impl Transfer {
                 value: self.elec.max_acceleration,
                 limit: envelope::MAX_ELECTRIC_ACCELERATION,
                 at_most: true,
-                note: "Orbit averaging is checked against direct integration up to this acceleration.",
+                note: "Orbit averaging is checked against direct integration up to this acceleration.".into(),
             },
             Check {
                 id: "min_perigee_altitude_km",
@@ -177,7 +204,7 @@ impl Transfer {
                 value: self.min_perigee_altitude_km(),
                 limit: PERIGEE_FLOOR_ALTITUDE / 1000.0,
                 at_most: false,
-                note: "Drag is not modelled; the perigee must stay above this altitude.",
+                note: self.perigee_note(),
             },
         ]
     }
@@ -230,6 +257,7 @@ impl<'a> Context<'a> {
             steering: QLaw { w_a: e.weight_a, w_e: e.weight_e, w_i: e.weight_i, a_target: geo_radius() },
             coast_threshold: e.coast_effectivity_threshold,
             j2: s.j2,
+            sun_moon: s.sun_moon,
             shadow: s.earth_shadow,
             nodes: nodes as usize,
             step_s: step_days * DAY,
@@ -263,11 +291,18 @@ impl<'a> Context<'a> {
     fn transfer(&self, plan: &ChemicalPlan, step_days: f64, nodes: u32) -> Transfer {
         let chem = chemical::fly(&self.initial, plan, &self.engine, self.m0);
         let cfg = self.electric_config(step_days, nodes);
-        let x0 = chem.orbit_end.to_equinoctial();
+        let mut start = chem.orbit_end.to_equinoctial();
         // An orbit already inside the GEO tolerances arrives at the last burn, not after a delay.
-        let delay = if cfg.within_tolerances(&x0) { 0.0 } else { self.sc.electric.start_delay_days * DAY };
-        let elec = electric::fly(&cfg, x0, chem.m_end, chem.end_t_s + delay);
-        Transfer { start_perigee_radius: self.initial.a * (1.0 - self.initial.e), chem, elec }
+        let delay = if cfg.within_tolerances(&start) { 0.0 } else { self.sc.electric.start_delay_days * DAY };
+        let mut wait_low = None;
+        if cfg.sun_moon {
+            let (after, low) = electric::coast(&cfg, start, chem.end_t_s, chem.end_t_s + delay);
+            (start, wait_low) = (after, Some(low));
+        } else if cfg.j2 {
+            start = chem.orbit_end.coasted(delay).to_equinoctial();
+        }
+        let elec = electric::fly(&cfg, start, chem.m_end, chem.end_t_s + delay);
+        Transfer { start_perigee_radius: self.initial.a * (1.0 - self.initial.e), chem, elec, wait_low }
     }
 
     /// Envelope checks of the scenario itself.
@@ -282,7 +317,7 @@ impl<'a> Context<'a> {
                 value: sc.initial_orbit.inclination_deg,
                 limit: envelope::MAX_INCLINATION_DEG,
                 at_most: true,
-                note: "Plane-change steering is checked up to this inclination.",
+                note: "Plane-change steering is checked up to this inclination.".into(),
             },
             Check {
                 id: "initial_apogee_altitude_km",
@@ -290,7 +325,12 @@ impl<'a> Context<'a> {
                 value: sc.initial_orbit.apogee_altitude_km,
                 limit: envelope::MAX_APOGEE_ALTITUDE_KM,
                 at_most: true,
-                note: "Lunar and solar gravity are neglected; that is only defensible below this apogee.",
+                note: if s.sun_moon {
+                    "The averaged pull of the Sun and the Moon is checked against direct integration up to this apogee."
+                } else {
+                    "The averaged flight is checked against direct integration up to this apogee. The pull of the Sun and the Moon is left out, which can cost far more than the stated allowance: it moved the arrival of one slow transfer from day 314 to day 398. Set force_model.sun_moon to true to count it."
+                }
+                .into(),
             },
             Check {
                 id: "sun_model_end_year",
@@ -298,7 +338,7 @@ impl<'a> Context<'a> {
                 value: end_year,
                 limit: envelope::SUN_MODEL_END_YEAR,
                 at_most: true,
-                note: "The low-precision Sun formulas are stated for 1950-2050.",
+                note: "The low-precision Sun formulas are stated for 1950-2050.".into(),
             },
             Check {
                 id: "step_days",
@@ -306,7 +346,7 @@ impl<'a> Context<'a> {
                 value: s.step_days,
                 limit: envelope::MAX_STEP_DAYS,
                 at_most: true,
-                note: "Larger steps are outside the resolution study.",
+                note: "Larger steps are outside the resolution study.".into(),
             },
             Check {
                 id: "nodes_per_orbit",
@@ -314,7 +354,7 @@ impl<'a> Context<'a> {
                 value: f64::from(s.nodes_per_orbit),
                 limit: f64::from(envelope::MIN_NODES),
                 at_most: false,
-                note: "Fewer averaging nodes are outside the resolution study.",
+                note: "Fewer averaging nodes are outside the resolution study.".into(),
             },
         ]
     }
@@ -331,7 +371,7 @@ impl<'a> Context<'a> {
                 value: offset,
                 limit: envelope::MAX_APOGEE_NODE_OFFSET_DEG,
                 at_most: true,
-                note: "Apogee plane changes are tested with the apogee near the line of nodes; the plane reached is computed from the apogee position.",
+                note: "Apogee plane changes are tested with the apogee near the line of nodes; the plane reached is computed from the apogee position.".into(),
             });
         }
         checks
@@ -388,13 +428,14 @@ impl<'a> Context<'a> {
     }
 }
 
-/// The electric phase of a scenario's own plan, exactly as [`simulate`] flies it: configuration,
-/// start elements, start mass and start time. Used by the independent validation tools.
+/// The electric phase of a scenario's own plan: configuration, start mass and start time as [`simulate`] flies it, and the orbit
+/// that the last burn leaves. [`simulate`] first lets J2, and the Sun and the Moon when they are asked for, turn that orbit through
+/// the wait. Used by the independent validation tools.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ElectricProblem {
     /// Electric phase configuration.
     pub cfg: ElectricConfig,
-    /// Elements after the chemical phase.
+    /// Elements after the last burn, before the wait.
     pub x0: crate::orbit::Equinoctial,
     /// Mass after the chemical phase, kg.
     pub m0: f64,
@@ -564,7 +605,7 @@ pub fn simulate(sc: &Scenario, input_sha256: &str, out: &Out) -> Value {
         "schema": RESULT_SCHEMA,
         "status": "computed",
         "unsupported": [],
-        "model": model_json(input_sha256),
+        "model": model_json(sc, input_sha256),
         "case": case_json(sc),
         "answer": answer(&ctx, &tr, &decision, out),
         "requirements": requirements(&ctx, &decision, out),
@@ -578,7 +619,7 @@ pub fn simulate(sc: &Scenario, input_sha256: &str, out: &Out) -> Value {
     })
 }
 
-fn model_json(input_sha256: &str) -> Value {
+fn model_json(sc: &Scenario, input_sha256: &str) -> Value {
     json!({
         "package": "vecteur-mobility",
         "version": env!("CARGO_PKG_VERSION"),
@@ -587,7 +628,7 @@ fn model_json(input_sha256: &str) -> Value {
         "input_sha256": input_sha256,
         "electric_method": "orbit-averaged Gauss equations in modified equinoctial elements, Q-law steering, RK4",
         "chemical_method": "impulsive apogee burns along the straight apogee-velocity segment; plane reached computed about the apogee radius vector",
-        "constants": constants::echo(),
+        "constants": constants::echo(sc.solver.sun_moon),
     })
 }
 
@@ -612,7 +653,7 @@ fn unsupported(sc: &Scenario, input_sha256: &str, checks: &[Check], out: &Out) -
         "schema": RESULT_SCHEMA,
         "status": "unsupported",
         "unsupported": failed,
-        "model": model_json(input_sha256),
+        "model": model_json(sc, input_sha256),
         "case": case_json(sc),
         "answer": Value::Null,
         "requirements": Value::Null,
@@ -689,7 +730,7 @@ fn uncertainty_json(d: &Decision, out: &Out) -> Value {
         "verdict_robust": d.all_met(2) == d.all_met(0),
         "basis": [
             format!("Numerical band: {} times the change under the refined integration (see numerical_check), both ways.", envelope::NUMERICAL_BAND_FACTOR),
-            format!("Orbit averaging is taken as optimistic by up to {:.1} % of the electric time and propellant: the largest residual against direct integration with the same guidance in the sampled cases (validation V-AVG), with margin. A sampled allowance, not a proven bound.", 100.0 * envelope::AVERAGING_UNCERTAINTY),
+            format!("Orbit averaging is taken as optimistic by up to {:.1} % of the electric time and propellant. With one revolution allowed on either side, 1,605 of 1,608 transfers flown step by step arrived inside this allowance. All steered with the weights 1, 1, 1 or 1, 0.5, 2 and without a coasting threshold. With others an arrival can lie far outside. A sampled allowance, not a proven bound.", 100.0 * envelope::AVERAGING_UNCERTAINTY),
             format!("Impulsive burns miss up to {:.1} % x (arc / {:.0} deg)^2 of each burn's velocity change (validation V-BURN).", 100.0 * envelope::BURN_LOSS_AT_MAX_ARC, envelope::MAX_BURN_ARC_DEG),
             "The allowance excludes other steering laws and forces outside the stated model. The comparisons do not bound the difference from an optimal trajectory.".to_string(),
         ],
@@ -1222,7 +1263,7 @@ fn assumptions(sc: &Scenario) -> Vec<String> {
         "Day 0 is separation at perigee of the initial orbit at the stated epoch.".to_string(),
         "Gravity is two-body plus, when enabled, the secular J2 drift of node and perigee; drag, lunar and solar gravity and solar pressure are not modelled.".to_string(),
         "Chemical burns are impulsive at apogee and split equally along the straight segment in the apogee's horizontal velocity plane; each changes the speed and turns the velocity about the radius vector by the planned angle. The plane reached is computed from the apogee's position: off the line of nodes it is less inclined than planned only down to the apogee latitude, and the electric phase removes the rest. Finite-burn arcs are checked against the envelope, not corrected.".to_string(),
-        "J2 drift during the chemical phase and the electric start delay is neglected.".to_string(),
+        "J2 drift during the chemical phase is neglected.".to_string(),
         "The electric phase uses the Gauss equations averaged over each revolution with Q-law steering on semi-major axis, eccentricity and inclination; node and perigee are free.".to_string(),
         "Electric thrust and specific impulse are constant at the stated operating point. Array output is P(t) = P_sep x (R_sep / R(t))^2 x (1 - loss x t / 365.25 d): the inverse square of the Earth-Sun distance relative to separation (low-precision Sun formulas) times a loss linear in time. The thrusters operating are the whole number that output supports after the bus load; the duty cycle scales thrust and flow uniformly.".to_string(),
         "Arrival is the first instant all three GEO tolerances hold; phasing to the first slot is folded into the station acquisition time.".to_string(),
@@ -1235,6 +1276,10 @@ fn assumptions(sc: &Scenario) -> Vec<String> {
     }
     if !sc.solver.j2 {
         a.push("J2 is disabled.".to_string());
+    }
+    if sc.solver.sun_moon {
+        a[1] = "Gravity is two-body plus, when enabled, the secular J2 drift of node and perigee, and the pull of the Sun and the Moon averaged over each revolution; drag and solar pressure are not modelled.".to_string();
+        a[3] = "J2 drift and the pull of the Sun and the Moon are neglected during the chemical phase.".to_string();
     }
     if sc.service.is_some() {
         a.push("Relocations between slots use tangential electric thrust (double-integrator drift model); station acquisition uses no modelled propellant.".to_string());
