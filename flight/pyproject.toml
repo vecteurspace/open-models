@@ -1,0 +1,28 @@
+[build-system]
+requires = ["maturin==1.14.1"]
+build-backend = "maturin"
+
+[project]
+name = "vecteur-flight"
+dynamic = ["version"]
+description = "One orbit, light, passes and a day in service, for one satellite or a fleet."
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+requires-python = ">=3.12"
+dependencies = []
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Rust",
+    "Topic :: Scientific/Engineering :: Physics",
+    "Private :: Do Not Upload",
+]
+
+[tool.maturin]
+manifest-path = "crates/python/Cargo.toml"
+python-source = "python"
+module-name = "vecteur_flight._core"
+strip = true
+
+# No dependency inventory in the wheel: maturin writes the absolute build directory into it.
+[tool.maturin.sbom]
+rust = false

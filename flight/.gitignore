@@ -1,0 +1,10 @@
+/target/
+/build/
+/dist/
+*.so
+*.pyd
+__pycache__/
+*.egg-info/
+.pytest_cache/
+/review/*.html
+.ruff_cache/
