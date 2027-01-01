@@ -39,6 +39,18 @@ impl<'a> Fields<'a> {
         self.map.get(key).filter(|v| !v.is_null())
     }
 
+    /// All that was given but some inputs: `"loads"`, or `"array.power_w"` of a part.
+    pub fn without(&self, keys: &[&str]) -> String {
+        let mut map = self.map.clone();
+        for key in keys {
+            match key.split_once('.') {
+                None => drop(map.remove(*key)),
+                Some((part, last)) => drop(map.get_mut(part).and_then(Value::as_object_mut).and_then(|part| part.remove(last))),
+            }
+        }
+        Value::Object(map).to_string()
+    }
+
     fn need(&self, key: &'static str) -> Answer<&'a Value> {
         self.get(key).ok_or_else(|| format!("{} is missing.", self.name(key)))
     }

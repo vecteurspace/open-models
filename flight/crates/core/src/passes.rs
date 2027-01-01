@@ -50,15 +50,16 @@ pub fn scan(fleet: &[Path], places: &[Seen], [from, to]: Span, step: f64) -> Vec
     parallel(fleet.len(), |s| {
         let way = &fleet[s].way(from, step, count);
         // The margin adds two lengths, and none changes faster than one and a half times the way over the ground.
-        let most = 2.5 * way.windows(2).map(|w| norm(plus(w[1], -1.0, w[0]))).fold(0.0, f64::max);
+        let most = 2.5 * way.stride();
         // For so many steps a place cannot come into view: neither the satellite gets there, nor does the turning Earth carry the
         // place to the plane of the orbit, which often takes hours.
         let away = |place: &Place, sight: &Sight| {
             let (circle, up) = (fleet[s].circle().map(|c| (c, sight.widest(place, c.0))), unit(place.at));
             move |k: usize| {
                 circle.map_or(0, |((radius, over, plane), widest)| {
-                    let apart = (dot(way[k], up) / radius).clamp(-1.0, 1.0).acos() - widest;
-                    let aside = dot(fleet[s].normal(from + k as f64 * step), up).clamp(-1.0, 1.0).asin().abs() - widest;
+                    let [at, normal] = way.at(k);
+                    let apart = (dot(at, up) / radius).clamp(-1.0, 1.0).acos() - widest;
+                    let aside = dot(normal, up).clamp(-1.0, 1.0).asin().abs() - widest;
                     ((apart / over).max(aside / plane) / step) as usize
                 })
             }
@@ -68,7 +69,7 @@ pub fn scan(fleet: &[Path], places: &[Seen], [from, to]: Span, step: f64) -> Vec
             let (away, mut spans, mut run, mut first) = (away(place, sight), Vec::new(), Vec::new(), 0);
             while first <= count {
                 let k = first + run.len();
-                run.push(sight.margin(place, way[k]));
+                run.push(sight.margin(place, way.at(k)[0]));
                 // Far from view, go straight to the first moment that could matter.
                 let margin = run[k - first];
                 let far = if margin < 0.0 { away(k).max((-margin / most) as usize) } else { 0 };

@@ -3,7 +3,8 @@
 use crate::ground::Earth;
 use crate::input::{Answer, Fields};
 use crate::numerical::{self, Forces, Table};
-use crate::sky::{cross, plus, turn, unit, Epoch, Sun, DAY, J2, J4, MU, RADIUS, SPIN, V3, YEAR_DAYS};
+use crate::sky::{cross, norm, plus, turn, unit, Epoch, Sun, DAY, J2, J4, MU, RADIUS, SPIN, V3, YEAR_DAYS};
+use std::cell::OnceCell;
 use std::f64::consts::{PI, TAU};
 
 /// How the orbit moves.
@@ -247,25 +248,61 @@ impl Path {
         }
     }
 
-    /// The same as [`Path::ecef`] at `count` moments after `from`, and at `from`. On a circle both angles grow evenly, so the next position is
-    /// a product and no sine: five times as fast, and set right every 256 steps, to a millionth of a millimetre.
-    pub fn way(&self, from: f64, step: f64, count: usize) -> Vec<V3> {
-        let at = |k: usize| from + k as f64 * step;
-        let (circle, rates, cos_i, sin_i) = match &self.kind {
+    /// The same as [`Path::ecef`] at `count` moments after `from`, and at `from`, each part of them once somebody looks there.
+    pub fn way(&self, from: f64, step: f64, count: usize) -> Way<'_> {
+        let turns = match &self.kind {
+            Kind::Mean { rates, .. } => [rates.u(), rates.node - SPIN].map(|rate| (rate * step).sin_cos()),
+            Kind::Table(_) => [(0.0, 1.0); 2],
+        };
+        Way { path: self, from, step, count, turns, parts: (0..=count / Way::PART).map(|_| OnceCell::new()).collect() }
+    }
+}
+
+/// Where a satellite is at even steps. Over one place on the ground most of a season is never looked at.
+#[derive(Debug)]
+pub struct Way<'a> {
+    path: &'a Path,
+    from: f64,
+    step: f64,
+    count: usize,
+    /// Sine and cosine of what both angles grow by in a step.
+    turns: [(f64, f64); 2],
+    parts: Vec<OnceCell<Vec<[V3; 2]>>>,
+}
+
+impl Way<'_> {
+    const PART: usize = 8;
+
+    /// At `from + k step`, in Earth-fixed axes, and the normal of its plane.
+    #[inline]
+    pub fn at(&self, k: usize) -> [V3; 2] {
+        self.parts[k / Self::PART].get_or_init(|| self.part(k - k % Self::PART))[k % Self::PART]
+    }
+
+    /// No two moments that follow each other are further apart than this, km.
+    pub fn stride(&self) -> f64 {
+        let apart = |k: usize| norm(plus(self.at(k)[0], -1.0, self.at(k - 1)[0]));
+        self.path.circle().map_or_else(|| (1..=self.count).map(apart).fold(0.0, f64::max), |(radius, over, _)| radius * over * self.step)
+    }
+
+    /// On a circle both angles grow evenly, so the next position is a product and no sine: five times as fast, and right to a
+    /// millionth of a millimetre after a part.
+    fn part(&self, first: usize) -> Vec<[V3; 2]> {
+        let (at, steps) = (|k: usize| self.from + k as f64 * self.step, first..=self.count.min(first + Self::PART - 1));
+        let (circle, rates, cos_i, sin_i) = match &self.path.kind {
             Kind::Mean { at, rates, cos_i, sin_i } if at.e <= 0.0 => (at, rates, cos_i, sin_i),
-            _ => return (0..=count).map(|k| self.ecef(at(k))).collect(),
+            _ => return steps.map(|k| [self.path.ecef(at(k)), self.path.normal(at(k))]).collect(),
         };
-        let u = |t: f64| circle.perigee + circle.anomaly + rates.u() * t;
-        let node = |t: f64| circle.node + rates.node * t - self.greenwich(t);
         let on = |(s, c): (f64, f64), (ds, dc): (f64, f64)| (s * dc + c * ds, c * dc - s * ds);
-        let (du, dn) = ((rates.u() * step).sin_cos(), ((rates.node - SPIN) * step).sin_cos());
-        let (mut along, mut about) = ((0.0, 1.0), (0.0, 1.0));
-        let next = |k: usize| {
-            (along, about) = if k % 256 == 0 { (u(at(k)).sin_cos(), node(at(k)).sin_cos()) } else { (on(along, du), on(about, dn)) };
+        let mut along = (circle.perigee + circle.anomaly + rates.u() * at(first)).sin_cos();
+        let mut about = (circle.node + rates.node * at(first) - self.path.greenwich(at(first))).sin_cos();
+        let next = |_| {
             let ((su, cu), (sn, cn)) = (along, about);
-            [circle.a * (cn * cu - sn * su * cos_i), circle.a * (sn * cu + cn * su * cos_i), circle.a * su * sin_i]
+            (along, about) = (on(along, self.turns[0]), on(about, self.turns[1]));
+            let there = [cn * cu - sn * su * cos_i, sn * cu + cn * su * cos_i, su * sin_i];
+            [there.map(|x| circle.a * x), [sn * sin_i, -cn * sin_i, *cos_i]]
         };
-        (0..=count).map(next).collect()
+        steps.map(next).collect()
     }
 }
 

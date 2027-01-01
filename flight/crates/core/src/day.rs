@@ -7,8 +7,10 @@ use crate::orbit::{Orbit, Path};
 use crate::passes::{scan, sunlit, Daylight, Seen};
 use crate::search::{both, length, peak, rest, Span};
 use crate::service::{serve, Contact, Image, Outcome, Power, Task};
-use crate::sky::DAY;
+use crate::sky::{dot, Sun, DAY};
 use serde_json::{json, Map, Value};
+use std::collections::VecDeque;
+use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 
 struct Station {
     name: String,
@@ -183,13 +185,53 @@ fn chances(f: &Fields, orbit: &Orbit, path: &Path, period: f64) -> Answer<(Chanc
     Ok((out, None))
 }
 
-/// See the Python layer for the names of the inputs and results.
-pub fn day(f: &Fields) -> Answer<Value> {
+/// Where the satellite is in these days, its light, passes and images: all that its loads, its battery and the size of its array
+/// do not change. Whoever looks for the right battery asks for the same days again and again.
+struct Ground {
+    orbit: Orbit,
+    period: f64,
+    step: f64,
+    stations: Vec<Station>,
+    recorder: [f64; 2],
+    path: Path,
+    chances: Chances,
+    even: Option<[f64; 2]>,
+    sun: Sun,
+    lit: Vec<Span>,
+    passes: Vec<Pass>,
+    used: Vec<Contact>,
+    pass_of: Vec<usize>,
+    /// How much of a fixed array the Sun sees, step by step.
+    facing: OnceLock<Vec<f64>>,
+}
+
+/// The last ones asked for: 48 satellites of a fleet, and what stands beside them.
+static KEPT: Mutex<VecDeque<(String, Arc<Ground>)>> = Mutex::new(VecDeque::new());
+const MOST: usize = 64;
+
+fn kept(f: &Fields) -> Answer<Arc<Ground>> {
+    let key = f.without(&["loads", "battery", "array.power_w"]);
+    let held = || KEPT.lock().unwrap_or_else(PoisonError::into_inner);
+    if let Some((_, ground)) = held().iter().find(|(k, _)| *k == key) {
+        return Ok(ground.clone());
+    }
+    let new = Arc::new(ground(f)?);
+    let mut all = held();
+    all.push_front((key, new.clone()));
+    all.truncate(MOST);
+    Ok(new)
+}
+
+#[cfg(test)]
+pub fn forget() {
+    KEPT.lock().unwrap_or_else(PoisonError::into_inner).clear();
+}
+
+fn ground(f: &Fields) -> Answer<Ground> {
     let orbit = Orbit::read(f, false)?;
     let period = f.num("days", 1e-3, 400.0)? * DAY;
     let step = f.or("step_s", 10.0, 0.1, 600.0)?;
     let stations = f.each("stations")?.iter().map(|s| station(s, orbit.earth)).collect::<Answer<Vec<_>>>()?;
-    let (power, powered, stored) = power(f)?;
     let recorder = f.part("recorder")?.map_or(Ok::<_, String>([f64::INFINITY, 0.0]), |r| {
         let gb = r.num("gb", 1e-6, 1e9)?;
         let start = r.or("start_gb", 0.0, 0.0, gb)?;
@@ -212,37 +254,53 @@ pub fn day(f: &Fields) -> Answer<Value> {
         }
     }
     passes.sort_unstable_by(|a, b| a.span[0].total_cmp(&b.span[0]));
-    let (used, pass_of): (Vec<Contact>, Vec<usize>) = contacts(&passes).into_iter().unzip();
+    let (used, pass_of) = contacts(&passes).into_iter().unzip();
+    Ok(Ground { orbit, period, step, stations, recorder, path, chances, even, sun, lit, passes, used, pass_of, facing: OnceLock::new() })
+}
+
+/// See the Python layer for the names of the inputs and results.
+pub fn day(f: &Fields) -> Answer<Value> {
+    let (power, powered, stored) = power(f)?;
+    let ground = kept(f)?;
+    let Ground { orbit, stations, recorder, path, chances, sun, lit, passes, used, pass_of, .. } = &*ground;
+    let (period, even, turn) = (ground.period, ground.even, orbit.period());
     let rate = |c: &Contact, t: f64| match &stations[c.station].rate[..] {
         [one] => one[1],
-        rows => level(rows, seen[c.station].0.sin_elevation(path.ecef(t)).asin().to_degrees()),
+        rows => level(rows, stations[c.station].seen.0.sin_elevation(path.ecef(t)).asin().to_degrees()),
     };
     let task = Task {
         period,
-        step,
+        step: ground.step,
         orbit: turn,
-        lit: &lit,
-        contacts: &used,
+        lit,
+        contacts: used,
         images: &chances.images,
         even,
         power,
-        recorder,
-        path: &path,
-        sun: &sun,
+        recorder: *recorder,
+        sun,
     };
-    let mut done = serve(&task, rate);
+    let (mut known, mut seen) = (ground.facing.get().map(|all| all.iter()), Vec::new());
+    let mut done = serve(&task, rate, |n, t| {
+        known.as_mut().and_then(Iterator::next).copied().unwrap_or_else(|| {
+            let ([ahead, left, up], sun) = (path.axes(t), sun.at(t));
+            seen.push((n[0] * dot(ahead, sun) + n[1] * dot(left, sun) + n[2] * dot(up, sun)).max(0.0));
+            seen[seen.len() - 1]
+        })
+    });
+    ground.facing.get_or_init(|| seen);
 
     let mut results = Map::new();
     energy(&mut results, &done, turn, powered, stored);
-    data(&mut results, &done, &chances, even.is_some(), recorder[0].is_finite(), period);
-    let per_station = links(&mut results, &done, &stations, &used, &passes, period);
+    data(&mut results, &done, chances, even.is_some(), recorder[0].is_finite(), period);
+    let per_station = links(&mut results, &done, stations, used, passes, period);
     results.insert("stations".into(), per_station);
-    let dark = rest([0.0, period], &lit);
+    let dark = rest([0.0, period], lit);
     worst(&mut results, "eclipse_max_s", &dark);
-    results.insert("sunlit_share".into(), (length(&lit) / period).into());
+    results.insert("sunlit_share".into(), (length(lit) / period).into());
 
     let mut gb = vec![0.0; passes.len()];
-    for (sent, pass) in done.sent.iter().zip(&pass_of) {
+    for (sent, pass) in done.sent.iter().zip(pass_of) {
         gb[*pass] += sent[0];
     }
     let shown: Vec<Value> = passes

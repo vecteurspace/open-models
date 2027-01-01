@@ -3,9 +3,8 @@
 //! Between two edges every rate is constant, so each stretch is exact: only the elevation, for a rate that depends on it, and
 //! the angle of a fixed array are taken in the middle of a step.
 
-use crate::orbit::Path;
 use crate::search::Span;
-use crate::sky::{dot, Sun, V3};
+use crate::sky::{Sun, V3};
 use crate::trace::Trace;
 use std::collections::VecDeque;
 
@@ -65,8 +64,6 @@ pub struct Task<'a> {
     pub power: Power,
     /// Recorder size and start, GB.
     pub recorder: [f64; 2],
-    /// Where it is, for a fixed array.
-    pub path: &'a Path,
     /// The Sun.
     pub sun: &'a Sun,
 }
@@ -118,8 +115,8 @@ fn active<T>(list: &[T], next: &mut usize, at: f64, span: impl Fn(&T) -> Span) -
     (*next < list.len() && span(&list[*next])[0] <= at).then_some(*next)
 }
 
-/// Runs the period. `rate` gives Mbit/s in a contact at a moment.
-pub fn serve(task: &Task, rate: impl Fn(&Contact, f64) -> f64) -> Outcome {
+/// Runs the period. `rate` gives Mbit/s in a contact at a moment, and `facing` how much of a fixed array the Sun sees then.
+pub fn serve(task: &Task, rate: impl Fn(&Contact, f64) -> f64, mut facing: impl FnMut(V3, f64) -> f64) -> Outcome {
     let p = &task.power;
     let mut edges: Vec<f64> = task.lit.iter().flatten().copied().collect();
     edges.extend(task.contacts.iter().flat_map(|c| c.span));
@@ -216,19 +213,15 @@ pub fn serve(task: &Task, rate: impl Fn(&Contact, f64) -> f64) -> Outcome {
         // Power.
         let hours = (end - t) / 3600.0;
         let sunny = active(task.lit, &mut lit_at, middle, |s| *s).is_some();
-        let facing = match p.normal {
+        let faces = match p.normal {
             _ if !sunny => 0.0,
             None => 1.0,
-            Some(n) => {
-                let [ahead, left, up] = task.path.axes(middle);
-                let sun = task.sun.at(middle);
-                (n[0] * dot(ahead, sun) + n[1] * dot(left, sun) + n[2] * dot(up, sun)).max(0.0)
-            }
+            Some(n) => facing(n, middle),
         };
         let imaging = task
             .even
             .map_or_else(|| f64::from(active(task.images, &mut image_at, middle, |i| i.span).is_some() && middle < busy), |even| even[0]);
-        let made = p.array_w * facing * task.sun.strength(middle) * hours;
+        let made = p.array_w * faces * task.sun.strength(middle) * hours;
         let load = (p.loads_w[0] + p.loads_w[1] * imaging + p.loads_w[2] * f64::from(speed > 0.0)) * hours;
         let net = made - load;
         let gain = if net > 0.0 { net * p.efficiency } else { net };
